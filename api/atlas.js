@@ -1,9 +1,9 @@
 const { checkAccess, assertPublicHttps } = require('./_lib');
 
-// Only these Mika MCP tools can be called through the proxy.
+// Only these Atlas MCP tools can be called through the proxy.
 const ALLOWED = new Set([
-  'mika_run_task', 'mika_task_status', 'mika_wait_task', 'mika_answer',
-  'mika_steer_task', 'mika_cancel_task', 'mika_list_tasks', 'mika_device_state',
+  'atlas_run_task', 'atlas_task_status', 'atlas_wait_task', 'atlas_answer',
+  'atlas_steer_task', 'atlas_cancel_task', 'atlas_list_tasks', 'atlas_device_state',
 ]);
 const KEYS = ['goal', 'conversation', 'request_id', 'task_id', 'timeout_s', 'text', 'limit'];
 
@@ -42,7 +42,7 @@ async function rpc(url, headers, body) {
       redirect: 'error', signal: AbortSignal.timeout(25000),
     });
   } catch {
-    throw new Error('Could not reach the endpoint. Check the URL, and that Mika computer access or the gateway is on.');
+    throw new Error('Could not reach the endpoint. Check the URL, and that Atlas computer access or the gateway is on.');
   }
   if (r.status === 401 || r.status === 403) throw new Error('The endpoint rejected the token.');
   const text = await r.text();

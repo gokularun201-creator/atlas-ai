@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atlas AI</title>
-<meta name="description" content="Atlas AI: a web AI agent, plus a remote control for the open-source Mika Android agent.">
+<meta name="description" content="Atlas AI: a web AI agent, plus a remote control for the open-source Atlas Android agent.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧭%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -26,18 +26,18 @@
 <section id="home" class="view">
   <div class="hero">
     <h1>Your AI agent, in the browser and on your phone.</h1>
-    <p>Atlas AI is a web agent you can chat with anywhere, and a remote control for <strong>Mika</strong>, the open-source Android agent that operates apps for you.</p>
+    <p>Atlas AI is a web agent you can chat with anywhere, and a remote control for <strong>Atlas</strong>, the open-source Android agent that operates apps for you.</p>
     <div class="row">
       <a class="btn" href="#agent">Open the agent</a>
-      <a class="btn alt" href="https://github.com/wangzan101/Mika/releases/latest" target="_blank" rel="noopener">Download Mika APK</a>
+      <a class="btn alt" href="https://github.com/gokularun201-creator/atlas-app/releases/latest" target="_blank" rel="noopener">Download Atlas APK</a>
     </div>
   </div>
   <div class="grid">
     <article class="card"><h3>Web agent</h3><p>Chat with your own model (Anthropic, OpenAI, Gemini, OpenRouter, Groq or any OpenAI-compatible API). Your key stays in your browser.</p><a href="#agent">Start chatting →</a></article>
-    <article class="card"><h3>Phone remote</h3><p>Send a goal to Mika on your Android phone, watch progress, answer its questions and cancel from any browser.</p><a href="#remote">Open remote →</a></article>
-    <article class="card"><h3>Get Mika</h3><p>Mika runs on Android 11+ (app control needs 12+). It is free, Apache-2.0 and has no Mika server: data stays on your phone.</p><a href="https://github.com/wangzan101/Mika" target="_blank" rel="noopener">View on GitHub →</a></article>
+    <article class="card"><h3>Phone remote</h3><p>Send a goal to Atlas on your Android phone, watch progress, answer its questions and cancel from any browser.</p><a href="#remote">Open remote →</a></article>
+    <article class="card"><h3>Get Atlas</h3><p>Atlas runs on Android 11+ (app control needs 12+). It is free, Apache-2.0 and has no Atlas server: data stays on your phone.</p><a href="https://github.com/gokularun201-creator/atlas-app" target="_blank" rel="noopener">View on GitHub →</a></article>
   </div>
-  <p class="note">Mika is an independent open-source project by wangzan101. Atlas AI is an unofficial companion site and does not include Mika’s code. A real Android agent can’t run inside a browser, so the phone does the work and this site only sends it tasks.</p>
+  <p class="note">The Atlas Android app is a renamed fork of the open-source <a href="https://github.com/wangzan101/Mika" target="_blank" rel="noopener">Mika</a> project by wangzan101 (Apache-2.0); all credit for the original work goes to its author. A real Android agent can’t run inside a browser, so the phone does the work and this site only sends it tasks.</p>
 </section>
 
 <section id="agent" class="view" hidden>
@@ -71,7 +71,7 @@
 
 <section id="remote" class="view" hidden>
   <h2>Phone remote</h2>
-  <p class="note">Needs a public <strong>https</strong> address for Mika’s MCP endpoint, such as Mika’s self-hosted gateway or a tunnel. Vercel can’t reach a phone on your Wi-Fi or USB. See the README for setup.</p>
+  <p class="note">Needs a public <strong>https</strong> address for Atlas’s MCP endpoint, such as Atlas’s self-hosted gateway or a tunnel. Vercel can’t reach a phone on your Wi-Fi or USB. See the README for setup.</p>
   <details class="panel" id="rcfg" open>
     <summary>Connection</summary>
     <div class="form">
@@ -81,14 +81,14 @@
     <div class="row"><button id="test" class="btn alt">Test connection</button><span id="testOut" class="muted"></span></div>
   </details>
   <div class="panel">
-    <label class="wide">Goal for Mika <textarea id="goal" rows="3" placeholder="Check the weather at 8 and tell me only if it will rain"></textarea></label>
+    <label class="wide">Goal for Atlas <textarea id="goal" rows="3" placeholder="Check the weather at 8 and tell me only if it will rain"></textarea></label>
     <div class="row"><button id="run" class="btn">Run on phone</button><button id="listBtn" class="ghost">Recent tasks</button></div>
   </div>
   <div id="task" class="panel" hidden>
     <div class="row between"><strong>Task <code id="taskId"></code></strong><span id="status" class="badge">starting</span></div>
     <pre id="taskOut"></pre>
     <div id="answerBox" class="row" hidden>
-      <input id="answer" placeholder="Answer Mika’s question">
+      <input id="answer" placeholder="Answer Atlas’s question">
       <button id="answerBtn" class="btn">Send answer</button>
     </div>
     <div class="row"><button id="cancel" class="ghost">Cancel task</button></div>
@@ -107,7 +107,7 @@
   </form>
 </dialog>
 
-<footer>Atlas AI · unofficial companion for <a href="https://github.com/wangzan101/Mika" target="_blank" rel="noopener">Mika</a></footer>
+<footer>Atlas AI · web companion for the <a href="https://github.com/gokularun201-creator/atlas-app" target="_blank" rel="noopener">Atlas Android app</a></footer>
 <script src="app.js"></script>
 </body>
 </html>

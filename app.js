@@ -120,19 +120,19 @@
   function saveRemoteCfg() { sset('atlas.endpoint', $('endpoint').value.trim()); sset('atlas.token', $('token').value.trim()); }
   ['endpoint', 'token'].forEach(function (id) { $(id).addEventListener('change', saveRemoteCfg); });
 
-  function mika(tool, args) {
+  function atlasApp(tool, args) {
     saveRemoteCfg();
     if (!$('endpoint').value.trim() || !$('token').value.trim()) {
       return Promise.reject(new Error('Enter the MCP endpoint and token first.'));
     }
-    return api('/api/mika', { endpoint: $('endpoint').value.trim(), token: $('token').value.trim(), tool: tool, args: args || {} });
+    return api('/api/atlas', { endpoint: $('endpoint').value.trim(), token: $('token').value.trim(), tool: tool, args: args || {} });
   }
   function pretty(d) { return typeof d === 'string' ? d : JSON.stringify(d, null, 2); }
   function remoteErr(e) { $('remoteErr').textContent = e ? e.message : ''; }
 
   $('test').onclick = function () {
     remoteErr(null); $('testOut').textContent = 'Testing…';
-    mika('mika_list_tasks', { limit: 1 }).then(function () { $('testOut').textContent = 'Connected ✓'; })
+    atlasApp('atlas_list_tasks', { limit: 1 }).then(function () { $('testOut').textContent = 'Connected ✓'; })
       .catch(function (e) { $('testOut').textContent = ''; remoteErr(e); });
   };
 
@@ -152,7 +152,7 @@
 
   function poll(id) {
     if (id !== pollId || !currentTask) return;
-    mika('mika_wait_task', { task_id: currentTask, timeout_s: 20 }).then(function (j) {
+    atlasApp('atlas_wait_task', { task_id: currentTask, timeout_s: 20 }).then(function (j) {
       if (id !== pollId) return;
       var status = showTask(j.data);
       if (TERMINAL.indexOf(status) < 0) setTimeout(function () { poll(id); }, status === 'waiting_for_answer' ? 3000 : 300);
@@ -163,10 +163,10 @@
     var goal = $('goal').value.trim();
     if (!goal) return;
     remoteErr(null); $('run').disabled = true;
-    mika('mika_run_task', { goal: goal, request_id: crypto.randomUUID() }).then(function (j) {
+    atlasApp('atlas_run_task', { goal: goal, request_id: crypto.randomUUID() }).then(function (j) {
       var d = j.data || {};
       currentTask = d.task_id || d.id || '';
-      if (!currentTask) { remoteErr(new Error('Mika did not return a task id: ' + pretty(d))); return; }
+      if (!currentTask) { remoteErr(new Error('Atlas did not return a task id: ' + pretty(d))); return; }
       showTask(d); pollId += 1; poll(pollId);
     }).catch(remoteErr).then(function () { $('run').disabled = false; });
   };
@@ -174,18 +174,18 @@
   $('answerBtn').onclick = function () {
     var text = $('answer').value.trim();
     if (!text || !currentTask) return;
-    mika('mika_answer', { task_id: currentTask, text: text }).then(function () { $('answer').value = ''; $('answerBox').hidden = true; })
+    atlasApp('atlas_answer', { task_id: currentTask, text: text }).then(function () { $('answer').value = ''; $('answerBox').hidden = true; })
       .catch(remoteErr);
   };
   $('cancel').onclick = function () {
     if (!currentTask) return;
     pollId += 1;
-    mika('mika_cancel_task', { task_id: currentTask }).then(function (j) { showTask(j.data && j.data.status ? j.data : { status: 'cancelled' }); })
+    atlasApp('atlas_cancel_task', { task_id: currentTask }).then(function (j) { showTask(j.data && j.data.status ? j.data : { status: 'cancelled' }); })
       .catch(remoteErr);
   };
   $('listBtn').onclick = function () {
     remoteErr(null);
-    mika('mika_list_tasks', { limit: 10 }).then(function (j) { $('list').hidden = false; $('listOut').textContent = pretty(j.data); })
+    atlasApp('atlas_list_tasks', { limit: 10 }).then(function (j) { $('list').hidden = false; $('listOut').textContent = pretty(j.data); })
       .catch(remoteErr);
   };
 })();
