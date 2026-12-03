@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atlas AI</title>
+<meta name="description" content="Atlas AI: a web AI agent, plus a remote control for the open-source Mika Android agent.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧭%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><span class="logo">A</span> Atlas AI</a>
+  <nav>
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#agent" data-nav="agent">Agent</a>
+    <a href="#remote" data-nav="remote">Phone remote</a>
+  </nav>
+  <div class="tools">
+    <button id="codeBtn" class="ghost" title="Access code">🔒</button>
+    <button id="themeBtn" class="ghost" title="Toggle theme">◐</button>
+  </div>
+</header>
+
+<main>
+<section id="home" class="view">
+  <div class="hero">
+    <h1>Your AI agent, in the browser and on your phone.</h1>
+    <p>Atlas AI is a web agent you can chat with anywhere, and a remote control for <strong>Mika</strong>, the open-source Android agent that operates apps for you.</p>
+    <div class="row">
+      <a class="btn" href="#agent">Open the agent</a>
+      <a class="btn alt" href="https://github.com/wangzan101/Mika/releases/latest" target="_blank" rel="noopener">Download Mika APK</a>
+    </div>
+  </div>
+  <div class="grid">
+    <article class="card"><h3>Web agent</h3><p>Chat with your own model (Anthropic, OpenAI, Gemini, OpenRouter, Groq or any OpenAI-compatible API). Your key stays in your browser.</p><a href="#agent">Start chatting →</a></article>
+    <article class="card"><h3>Phone remote</h3><p>Send a goal to Mika on your Android phone, watch progress, answer its questions and cancel from any browser.</p><a href="#remote">Open remote →</a></article>
+    <article class="card"><h3>Get Mika</h3><p>Mika runs on Android 11+ (app control needs 12+). It is free, Apache-2.0 and has no Mika server: data stays on your phone.</p><a href="https://github.com/wangzan101/Mika" target="_blank" rel="noopener">View on GitHub →</a></article>
+  </div>
+  <p class="note">Mika is an independent open-source project by wangzan101. Atlas AI is an unofficial companion site and does not include Mika’s code. A real Android agent can’t run inside a browser, so the phone does the work and this site only sends it tasks.</p>
+</section>
+
+<section id="agent" class="view" hidden>
+  <h2>Agent</h2>
+  <details class="panel" id="cfg" open>
+    <summary>Model settings</summary>
+    <div class="form">
+      <label>Provider
+        <select id="provider">
+          <option value="anthropic">Anthropic</option>
+          <option value="openai">OpenAI</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="groq">Groq</option>
+          <option value="custom">OpenAI-compatible (custom URL)</option>
+        </select>
+      </label>
+      <label>Model <input id="model" autocomplete="off"></label>
+      <label id="baseWrap" hidden>Base URL (https) <input id="baseUrl" placeholder="https://example.com/v1" autocomplete="off"></label>
+      <label>API key <input id="apiKey" type="password" autocomplete="off" placeholder="Stored only in this browser"></label>
+      <label class="wide">System prompt <textarea id="system" rows="2"></textarea></label>
+    </div>
+  </details>
+  <div id="chat" class="chat" aria-live="polite"></div>
+  <div class="composer">
+    <textarea id="msg" rows="2" placeholder="Ask anything…"></textarea>
+    <div class="col"><button id="send" class="btn">Send</button><button id="clear" class="ghost">Clear</button></div>
+  </div>
+  <p id="agentErr" class="err" role="alert"></p>
+</section>
+
+<section id="remote" class="view" hidden>
+  <h2>Phone remote</h2>
+  <p class="note">Needs a public <strong>https</strong> address for Mika’s MCP endpoint, such as Mika’s self-hosted gateway or a tunnel. Vercel can’t reach a phone on your Wi-Fi or USB. See the README for setup.</p>
+  <details class="panel" id="rcfg" open>
+    <summary>Connection</summary>
+    <div class="form">
+      <label class="wide">MCP endpoint <input id="endpoint" placeholder="https://your-gateway.example.com/mcp" autocomplete="off"></label>
+      <label class="wide">Token <input id="token" type="password" autocomplete="off" placeholder="Stored only in this browser"></label>
+    </div>
+    <div class="row"><button id="test" class="btn alt">Test connection</button><span id="testOut" class="muted"></span></div>
+  </details>
+  <div class="panel">
+    <label class="wide">Goal for Mika <textarea id="goal" rows="3" placeholder="Check the weather at 8 and tell me only if it will rain"></textarea></label>
+    <div class="row"><button id="run" class="btn">Run on phone</button><button id="listBtn" class="ghost">Recent tasks</button></div>
+  </div>
+  <div id="task" class="panel" hidden>
+    <div class="row between"><strong>Task <code id="taskId"></code></strong><span id="status" class="badge">starting</span></div>
+    <pre id="taskOut"></pre>
+    <div id="answerBox" class="row" hidden>
+      <input id="answer" placeholder="Answer Mika’s question">
+      <button id="answerBtn" class="btn">Send answer</button>
+    </div>
+    <div class="row"><button id="cancel" class="ghost">Cancel task</button></div>
+  </div>
+  <div id="list" class="panel" hidden><strong>Recent tasks</strong><pre id="listOut"></pre></div>
+  <p id="remoteErr" class="err" role="alert"></p>
+</section>
+</main>
+
+<dialog id="codeDlg">
+  <form method="dialog">
+    <h3>Access code</h3>
+    <p class="muted">Only needed if you set ATLAS_ACCESS_CODE on Vercel.</p>
+    <input id="codeInput" type="password" autocomplete="off">
+    <div class="row"><button class="btn" value="ok">Save</button><button class="ghost" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<footer>Atlas AI · unofficial companion for <a href="https://github.com/wangzan101/Mika" target="_blank" rel="noopener">Mika</a></footer>
+<script src="app.js"></script>
+</body>
+</html>

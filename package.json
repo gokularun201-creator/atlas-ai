@@ -1,0 +1,8 @@
+{
+  "name": "atlas-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Atlas AI: web AI agent + remote control for the open-source Mika Android agent",
+  "license": "MIT",
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,75 @@
+const { checkAccess, assertPublicHttps } = require('./_lib');
+
+const PRESETS = {
+  openai: 'https://api.openai.com/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
+  groq: 'https://api.groq.com/openai/v1',
+};
+
+function clip(s, n) { return String(s || '').slice(0, n); }
+
+async function post(url, headers, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    redirect: 'error',
+    signal: AbortSignal.timeout(55000),
+  });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* keep raw text */ }
+  if (!r.ok) {
+    const msg = (json && (json.error?.message || json.error || json.message)) || text.slice(0, 300);
+    throw new Error(`Provider error (${r.status}): ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
+  }
+  return json;
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only.' });
+  if (!checkAccess(req, res)) return;
+
+  const { provider, model, apiKey, baseUrl, system, messages } = req.body || {};
+  if (!apiKey || !model || !Array.isArray(messages) || !messages.length) {
+    return res.status(400).json({ error: 'provider, model, apiKey and messages are required.' });
+  }
+  const msgs = messages.slice(-40).map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: clip(m.content, 12000),
+  }));
+  const sys = clip(system, 4000);
+
+  try {
+    let reply = '';
+    if (provider === 'anthropic') {
+      const j = await post('https://api.anthropic.com/v1/messages',
+        { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        { model, max_tokens: 2048, ...(sys ? { system: sys } : {}), messages: msgs });
+      reply = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    } else if (provider === 'gemini') {
+      const j = await post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { 'x-goog-api-key': apiKey },
+        {
+          ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}),
+          contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        });
+      reply = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    } else if (provider === 'openai' || PRESETS[provider] || provider === 'custom') {
+      let base = PRESETS[provider] || PRESETS.openai;
+      if (provider === 'custom') {
+        await assertPublicHttps(baseUrl);
+        base = String(baseUrl).replace(/\/+$/, '');
+      }
+      const j = await post(`${base}/chat/completions`, { Authorization: `Bearer ${apiKey}` },
+        { model, messages: [...(sys ? [{ role: 'system', content: sys }] : []), ...msgs] });
+      reply = j.choices?.[0]?.message?.content || '';
+    } else {
+      return res.status(400).json({ error: 'Unknown provider.' });
+    }
+    return res.status(200).json({ reply: reply || '(empty reply)' });
+  } catch (e) {
+    return res.status(502).json({ error: e.message || 'Request failed.' });
+  }
+};
