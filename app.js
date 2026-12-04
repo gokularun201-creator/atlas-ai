@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -54,7 +54,7 @@
   // ---------- Agent ----------
   var DEFAULT_MODELS = {
     anthropic: 'claude-sonnet-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.5-flash',
-    openrouter: 'openrouter/auto', groq: 'llama-3.3-70b-versatile', apinex: '', custom: ''
+    openrouter: 'openrouter/auto', groq: 'llama-3.3-70b-versatile', apinex: 'free/claude-sonnet-4.6', custom: ''
   };
   var history = [];
   $('provider').value = sget('atlas.provider') || 'anthropic';
