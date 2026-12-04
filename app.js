@@ -54,7 +54,7 @@
   // ---------- Agent ----------
   var DEFAULT_MODELS = {
     anthropic: 'claude-sonnet-5-5', openai: 'gpt-4o-mini', gemini: 'gemini-2.5-flash',
-    openrouter: 'openrouter/auto', groq: 'llama-3.3-70b-versatile', custom: ''
+    openrouter: 'openrouter/auto', groq: 'llama-3.3-70b-versatile', apinex: '', custom: ''
   };
   var history = [];
   $('provider').value = sget('atlas.provider') || 'anthropic';
@@ -93,6 +93,7 @@
     var text = $('msg').value.trim();
     if (!text) return;
     $('agentErr').textContent = '';
+    if (!$('model').value.trim()) { $('agentErr').textContent = 'Enter a model id for this provider in Model settings.'; return; }
     if (!$('apiKey').value) { $('agentErr').textContent = 'Add your API key in Model settings first.'; return; }
     saveAgentCfg();
     history.push({ role: 'user', content: text });

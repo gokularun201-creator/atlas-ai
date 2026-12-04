@@ -52,10 +52,11 @@
           <option value="gemini">Google Gemini</option>
           <option value="openrouter">OpenRouter</option>
           <option value="groq">Groq</option>
+          <option value="apinex">APInex</option>
           <option value="custom">OpenAI-compatible (custom URL)</option>
         </select>
       </label>
-      <label>Model <input id="model" autocomplete="off"></label>
+      <label>Model <input id="model" autocomplete="off" placeholder="Model id from your provider"></label>
       <label id="baseWrap" hidden>Base URL (https) <input id="baseUrl" placeholder="https://example.com/v1" autocomplete="off"></label>
       <label>API key <input id="apiKey" type="password" autocomplete="off" placeholder="Stored only in this browser"></label>
       <label class="wide">System prompt <textarea id="system" rows="2"></textarea></label>
