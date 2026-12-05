@@ -75,11 +75,11 @@
   }
   ['model', 'baseUrl', 'apiKey', 'system'].forEach(function (id) { $(id).addEventListener('change', saveAgentCfg); });
 
-  function bubble(role, text) {
+  function bubble(role, text, plain) {
     var b = document.createElement('div');
     b.className = 'bubble ' + (role === 'user' ? 'user' : 'bot');
     b.textContent = text;
-    if (role !== 'user' && text) {
+    if (role !== 'user' && text && !plain) {
       var acts = document.createElement('div'); acts.className = 'acts';
       var btn = document.createElement('button'); btn.className = 'ghost'; btn.textContent = 'Send to phone';
       btn.onclick = function () { $('goal').value = text.slice(0, 3500); location.hash = '#remote'; };
@@ -98,7 +98,7 @@
     saveAgentCfg();
     history.push({ role: 'user', content: text });
     bubble('user', text); $('msg').value = '';
-    var wait = bubble('bot', 'Thinking…'); $('send').disabled = true;
+    var wait = bubble('bot', 'Thinking…', true); $('send').disabled = true;
     api('/api/chat', {
       provider: $('provider').value, model: $('model').value, apiKey: $('apiKey').value,
       baseUrl: $('baseUrl').value, system: $('system').value, messages: history
