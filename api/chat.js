@@ -1,4 +1,4 @@
-﻿const { checkAccess, assertPublicHttps } = require('./_lib');
+const { checkAccess, assertPublicHttps, safeFetch } = require('./_lib');
 
 const PRESETS = {
   openai: 'https://api.openai.com/v1',
@@ -9,14 +9,11 @@ const PRESETS = {
 
 function clip(s, n) { return String(s || '').slice(0, n); }
 
-async function post(url, headers, body) {
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    redirect: 'error',
-    signal: AbortSignal.timeout(55000),
-  });
+async function post(url, headers, body, pinned) {
+  const hdrs = { 'Content-Type': 'application/json', ...headers };
+  const r = pinned
+    ? await safeFetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(body), timeoutMs: 55000 })
+    : await fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(55000) });
   const text = await r.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* keep raw text */ }
@@ -29,7 +26,8 @@ async function post(url, headers, body) {
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only.' });
-  if (!checkAccess(req, res)) return;
+  if (!(await checkAccess(req, res))) return;
+  if (JSON.stringify(req.body || {}).length > 400000) return res.status(413).json({ error: 'Request too large.' });
 
   const { provider, model, apiKey, baseUrl, system, messages } = req.body || {};
   if (!apiKey || !model || !Array.isArray(messages) || !messages.length) {
@@ -67,7 +65,7 @@ module.exports = async (req, res) => {
         base = String(baseUrl).replace(/\/+$/, '');
       }
       const j = await post(`${base}/chat/completions`, { Authorization: `Bearer ${apiKey}` },
-        { model, messages: [...(sys ? [{ role: 'system', content: sys }] : []), ...msgs] });
+        { model, messages: [...(sys ? [{ role: 'system', content: sys }] : []), ...msgs] }, provider === 'custom');
       reply = j.choices?.[0]?.message?.content || '';
       usage = { in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens };
     } else {

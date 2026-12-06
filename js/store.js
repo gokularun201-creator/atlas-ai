@@ -21,8 +21,17 @@ export const PROVIDERS = {
 let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null };
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+const ENUM = { theme: ['system', 'light', 'dark'], accent: ['Blue', 'Indigo', 'Purple', 'Pink', 'Teal', 'Graphite'], mode: ['auto', 'phone', 'ask'] };
+function clean(set) {
+  for (const [k, ok] of Object.entries(ENUM)) if (!ok.includes(set[k])) set[k] = DEFAULTS[k];
+  if (!(set.provider in PROVIDERS)) set.provider = DEFAULTS.provider;
+  if (!(set.persona in PERSONAS)) set.persona = DEFAULTS.persona;
+  if (![0, 7, 30, 90].includes(set.autoArchiveDays)) set.autoArchiveDays = 0;
+  for (const k of ['model', 'apiKey', 'baseUrl', 'personaText', 'endpoint', 'token', 'accessCode']) if (typeof set[k] !== 'string') set[k] = '';
+  return set;
+}
 export function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); data = { ...data, ...d, settings: { ...DEFAULTS, ...(d.settings || {}) } }; } } catch (e) { /* empty or blocked */ }
+  try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); data = { ...data, ...d, settings: clean({ ...DEFAULTS, ...(d.settings || {}) }) }; } } catch (e) { /* empty or blocked */ }
   prune();
 }
 export function save() {
@@ -40,7 +49,7 @@ export function importAll(text) {
   const d = JSON.parse(text);
   if (d.app !== 'atlas-web') throw new Error('This is not an Atlas export file.');
   const keep = { apiKey: data.settings.apiKey, token: data.settings.token, accessCode: data.settings.accessCode };
-  data = { ...data, chats: d.chats || [], memory: d.memory || [], saved: d.saved || [], usage: d.usage || {}, settings: { ...DEFAULTS, ...(d.settings || {}), ...keep } };
+  data = { ...data, chats: d.chats || [], memory: d.memory || [], saved: d.saved || [], usage: d.usage || {}, settings: clean({ ...DEFAULTS, ...(d.settings || {}), ...keep }) };
   save();
 }
 export function wipe() { data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null }; save(); }

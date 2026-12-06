@@ -1,4 +1,4 @@
-const { checkAccess, assertPublicHttps } = require('./_lib');
+const { checkAccess, assertPublicHttps, safeFetch } = require('./_lib');
 
 // Only these Atlas MCP tools can be called through the proxy.
 const ALLOWED = new Set([
@@ -37,11 +37,9 @@ function parseBody(text, contentType, id) {
 async function rpc(url, headers, body) {
   let r;
   try {
-    r = await fetch(url, {
-      method: 'POST', headers, body: JSON.stringify(body),
-      redirect: 'error', signal: AbortSignal.timeout(25000),
-    });
-  } catch {
+    r = await safeFetch(url.href, { method: 'POST', headers, body: JSON.stringify(body) });
+  } catch (e) {
+    if (/Private or local/.test(e.message)) throw e;
     throw new Error('Could not reach the endpoint. Check the URL, and that Atlas computer access or the gateway is on.');
   }
   if (r.status === 401 || r.status === 403) throw new Error('The endpoint rejected the token.');
@@ -57,7 +55,7 @@ async function rpc(url, headers, body) {
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only.' });
-  if (!checkAccess(req, res)) return;
+  if (!(await checkAccess(req, res))) return;
 
   const { endpoint, token, tool, args } = req.body || {};
   if (!endpoint || !token || !ALLOWED.has(tool)) {
