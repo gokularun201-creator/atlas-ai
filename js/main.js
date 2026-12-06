@@ -4,6 +4,7 @@ import { renderDrawer, renderChat, runTask } from './chat.js';
 import { renderPage, applyTheme } from './pages.js';
 import { dayKey } from './util.js';
 import { toast } from './ui.js';
+import * as auth from './auth.js';
 
 st.load(); applyTheme();
 const app = $('#app');
@@ -31,7 +32,12 @@ function route() {
 window.addEventListener('hashchange', route);
 document.addEventListener('atlas:refresh', route);
 document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/?/, '') || 'chat') === 'chat') renderChat(main, openDrawer); });
-route();
+(async () => {
+  try { await auth.handleCallback(); } catch (e) { toast(e.message); }
+  if (auth.user() && !st.S().onboarded) st.setS({ onboarded: true });
+  route(); auth.start();
+  auth.onChange(() => { const h = location.hash.replace(/^#\/?/, ''); if (h === 'account' || h === 'settings') route(); });
+})();
 
 // Timed tasks: run while this tab is open and the phone is connected.
 setInterval(() => {

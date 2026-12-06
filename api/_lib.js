@@ -8,7 +8,25 @@ const fails = new Map(); // best-effort per-instance limiter for wrong codes
 const WINDOW = 10 * 60 * 1000, MAX_FAILS = 10;
 function clientIp(req) { return String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim(); }
 
+const tokenCache = new Map();
+async function supabaseAllowed(req) {
+  const url = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY;
+  const allow = String(process.env.ALLOWED_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  const tok = String(req.headers['x-atlas-token'] || '');
+  if (!url || !anon || !allow.length || !tok || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) return false;
+  const key = crypto.createHash('sha256').update(tok).digest('hex'); const c = tokenCache.get(key);
+  if (c && c.exp > Date.now()) return c.ok;
+  let ok = false;
+  try {
+    const r = await fetch(url + '/auth/v1/user', { headers: { apikey: anon, Authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) { const u = await r.json(); ok = !!u.email && !!(u.email_confirmed_at || u.confirmed_at) && allow.includes(String(u.email).toLowerCase()); }
+  } catch { /* treat as not allowed */ }
+  tokenCache.set(key, { ok, exp: Date.now() + 60000 }); if (tokenCache.size > 500) tokenCache.clear();
+  return ok;
+}
+
 async function checkAccess(req, res) {
+  if (await supabaseAllowed(req)) return true;
   const code = process.env.ATLAS_ACCESS_CODE;
   if (!code) { res.status(503).json({ error: 'Server is not configured: set ATLAS_ACCESS_CODE.' }); return false; }
   const ip = clientIp(req); const now = Date.now();

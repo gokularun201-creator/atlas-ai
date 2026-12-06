@@ -18,7 +18,7 @@ export const PROVIDERS = {
   custom: ['OpenAI-compatible (custom URL)', ''],
 };
 
-let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null };
+let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 };
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 const ENUM = { theme: ['system', 'light', 'dark'], accent: ['Blue', 'Indigo', 'Purple', 'Pink', 'Teal', 'Graphite'], mode: ['auto', 'phone', 'ask'] };
@@ -34,10 +34,25 @@ export function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); data = { ...data, ...d, settings: clean({ ...DEFAULTS, ...(d.settings || {}) }) }; } } catch (e) { /* empty or blocked */ }
   prune();
 }
-export function save() {
+function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage full or blocked */ }
   subs.forEach((f) => f());
 }
+export function save() { data.modified = Date.now(); persist(); }
+const PREF_KEYS = ['theme', 'accent', 'persona', 'personaText', 'mode', 'provider', 'model', 'baseUrl', 'autoArchiveDays', 'keepRunDetails'];
+export function snapshot() {
+  const prefs = {}; for (const k of PREF_KEYS) prefs[k] = data.settings[k];
+  return JSON.parse(JSON.stringify({ chats: data.chats, memory: data.memory, saved: data.saved, usage: data.usage, deleted: data.deleted, prefs, modified: data.modified }));
+}
+export function applySnapshot(x) {
+  data.chats = x.chats || []; data.memory = x.memory || []; data.saved = x.saved || []; data.usage = x.usage || {}; data.deleted = x.deleted || {};
+  data.modified = x.modified || data.modified; clean(Object.assign(data.settings, x.prefs || {}));
+  if (data.current && !getChat(data.current)) data.current = null;
+  persist();
+}
+export const dirty = () => data.modified > (data.syncedAt || 0);
+export function markSynced() { data.syncedAt = data.modified; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
+export const tomb = (id) => { data.deleted[id] = Date.now(); };
 export const S = () => data.settings;
 export const setS = (patch) => { Object.assign(data.settings, patch); save(); };
 export const chats = () => data.chats;
@@ -52,7 +67,7 @@ export function importAll(text) {
   data = { ...data, chats: d.chats || [], memory: d.memory || [], saved: d.saved || [], usage: d.usage || {}, settings: clean({ ...DEFAULTS, ...(d.settings || {}), ...keep }) };
   save();
 }
-export function wipe() { data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null }; save(); }
+export function wipe() { data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 }; save(); }
 
 // ---- chats ----
 export function newChat() { const c = { id: uid(), title: 'New chat', pinned: false, archived: false, updated: Date.now(), messages: [] }; data.chats.unshift(c); data.current = c.id; save(); return c; }
@@ -60,7 +75,7 @@ export const getChat = (id) => data.chats.find((c) => c.id === id);
 export const current = () => getChat(data.current);
 export const setCurrent = (id) => { data.current = id; save(); };
 export function addMsg(chat, m) { const msg = { id: uid(), ts: Date.now(), ...m }; chat.messages.push(msg); chat.updated = Date.now(); if (chat.title === 'New chat' && m.role === 'user') chat.title = m.text.replace(/\s+/g, ' ').slice(0, 48) || 'New chat'; save(); return msg; }
-export function deleteChat(id) { data.chats = data.chats.filter((c) => c.id !== id); if (data.current === id) data.current = null; save(); }
+export function deleteChat(id) { data.deleted[id] = Date.now(); data.chats = data.chats.filter((c) => c.id !== id); if (data.current === id) data.current = null; save(); }
 function prune() {
   const days = data.settings.autoArchiveDays;
   if (days > 0) for (const c of data.chats) if (!c.pinned && Date.now() - c.updated > days * 864e5) c.archived = true;

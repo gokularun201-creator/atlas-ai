@@ -1,9 +1,11 @@
 import { S, systemPrompt, addUsage, setS } from './store.js';
 import { promptDialog } from './ui.js';
+import * as auth from './auth.js';
 
 async function post(path, body, retried) {
   const headers = { 'Content-Type': 'application/json' };
   if (S().accessCode) headers['x-atlas-code'] = S().accessCode;
+  const tok = await auth.freshToken().catch(() => ''); if (tok) headers['x-atlas-token'] = tok;
   const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !retried) {

@@ -3,6 +3,7 @@ import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, confirmDialog, promptDialog } from './ui.js';
 import { runTask } from './chat.js';
+import * as auth from './auth.js';
 
 const refresh = () => document.dispatchEvent(new Event('atlas:refresh'));
 export const REPO = 'https://github.com/gokularun201-creator/atlas-app';
@@ -35,12 +36,14 @@ function welcome() {
     el('div', { class: 'group' }, feat('phone', 'Use apps', 'Taps, types and scrolls on a background screen, leaving yours free'), feat('globe', 'Browse the web', 'Read pages, compare prices and look things up'),
       feat('folder', 'Work with files', 'Spreadsheets, PDFs and data, computed and organized'), feat('clock', 'Do it on schedule', 'Daily, weekly, or at a time you choose')),
     note('Before you start: add an AI model key, and connect your phone if you want tasks to run on it. About 3 minutes.'),
+    googleBtn(),
     el('div', { class: 'row', style: null }, el('button', { class: 'btn', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/settings/model'; }, text: 'Get started' }),
       el('button', { class: 'btn sec', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/chat'; }, text: 'Skip for now' })))));
 }
 function settings() {
   const s = st.S();
   return page('Settings', '#/chat',
+    group('', link('user', 'Account', auth.user() ? auth.user().email : (auth.configured() ? 'Sign in' : 'Off'), '#/account')),
     group('', link('cpu', 'Model', s.apiKey ? s.model : 'Not set', '#/settings/model')),
     group('Capabilities', link('phone', 'Phone control', st.phoneReady() ? 'Connected' : 'Not set', '#/phone'), link('clock', 'Scheduled tasks', String(st.saved().length || ''), '#/plans')),
     group('Preferences', link('user', 'Persona', st.PERSONAS[s.persona]?.[0], '#/persona'), link('globe', 'Language & appearance', s.theme === 'system' ? 'System' : s.theme === 'dark' ? 'Dark' : 'Light', '#/appearance'), link('bulb', 'Memory & skills', String(st.memory().length || ''), '#/memory')),
@@ -96,7 +99,7 @@ function memoryPage() {
   const addMem = async () => { const t = await promptDialog('Add a memory', 'Something Atlas should always know about you.', '', 'text', true); if (t) { mem.push({ id: uid(), text: t }); st.save(); refresh(); } };
   return page('Memory & skills', '#/settings',
     note('Memories are added to every AI chat so Atlas knows your preferences. They stay in this browser.'),
-    group('Memory', mem.length ? mem.map((m) => el('div', { class: 'rowi' }, el('span', { class: 'tx', text: m.text }), el('button', { class: 'ic-btn', title: 'Delete', onclick: () => { st.memory().splice(st.memory().findIndex((x) => x.id === m.id), 1); st.save(); refresh(); } }, icon('trash', 'sm')))) : el('div', { class: 'empty-note', text: 'No memories yet' }),
+    group('Memory', mem.length ? mem.map((m) => el('div', { class: 'rowi' }, el('span', { class: 'tx', text: m.text }), el('button', { class: 'ic-btn', title: 'Delete', onclick: () => { st.tomb(m.id); st.memory().splice(st.memory().findIndex((x) => x.id === m.id), 1); st.save(); refresh(); } }, icon('trash', 'sm')))) : el('div', { class: 'empty-note', text: 'No memories yet' }),
       el('button', { class: 'rowi', onclick: addMem }, el('span', { class: 'lead' }, icon('plus')), el('span', { class: 'tx', text: 'Add memory' }))),
     group('Saved tasks', link('bolt', 'Saved & scheduled tasks', String(sv.length || ''), '#/plans', 'Reusable prompts you can run on your phone')));
 }
@@ -117,7 +120,7 @@ function plansPage() {
   const rows = st.saved().map((t) => el('div', { class: 'rowi' }, el('span', { class: 'tx' }, t.title, el('small', { text: (t.time ? 'Daily at ' + t.time + ' · ' : '') + t.goal.slice(0, 80) })),
     el('button', { class: 'ic-btn', title: 'Run now', onclick: () => { if (!st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; } if (!st.current()) st.newChat(); runTask(st.current(), t.goal); location.hash = '#/chat'; } }, icon('play', 'sm')),
     el('button', { class: 'ic-btn', title: 'Edit', onclick: async () => { const n = await taskForm(t); if (n) { Object.assign(t, n); st.save(); refresh(); } } }, icon('edit', 'sm')),
-    el('button', { class: 'ic-btn', title: 'Delete', onclick: async () => { if (await confirmDialog('Delete this task?', t.title)) { st.saved().splice(st.saved().indexOf(t), 1); st.save(); refresh(); } } }, icon('trash', 'sm'))));
+    el('button', { class: 'ic-btn', title: 'Delete', onclick: async () => { if (await confirmDialog('Delete this task?', t.title)) { st.tomb(t.id); st.saved().splice(st.saved().indexOf(t), 1); st.save(); refresh(); } } }, icon('trash', 'sm'))));
   return page('Scheduled tasks', '#/chat', group('', rows.length ? rows : el('div', { class: 'empty-note', text: 'No saved tasks yet' }),
     el('button', { class: 'rowi', onclick: async () => { const n = await taskForm(null); if (n) { st.saved().push(n); st.save(); refresh(); } } }, el('span', { class: 'lead' }, icon('plus')), el('span', { class: 'tx', text: 'New task' }))),
     note('Saved tasks appear under “Saved tasks” in the chat + menu. Timed tasks run while this page is open in a tab and your phone is connected.'));
@@ -152,5 +155,20 @@ function aboutPage() {
     note('The Atlas Android app is a renamed fork of the open-source Mika project by wangzan101, released under the Apache License 2.0. All credit for the original work goes to its author.'),
     group('', el('a', { class: 'rowi', href: 'https://github.com/wangzan101/Mika', target: '_blank', rel: 'noopener' }, el('span', { class: 'tx', text: 'Original project: Mika' }), el('span', { class: 'chev' }, icon('chevR', 'sm')))));
 }
-const PAGES = { welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
+function googleBtn() {
+  if (!auth.configured() || auth.user()) return null;
+  return el('div', { class: 'row' }, el('button', { class: 'gbtn', onclick: () => auth.signInGoogle().catch((e) => toast(e.message)) }, el('span', { class: 'gbadge', text: 'G' }), 'Continue with Google'));
+}
+function accountPage() {
+  const u = auth.user(); const s = auth.syncStatus();
+  if (!auth.configured()) return page('Account', '#/settings', note('Google sign-in is not set up on this server yet.'));
+  if (!u) return page('Account', '#/settings', el('div', { class: 'hero' }, el('div', { class: 'logo big', text: 'A' }), el('h1', { text: 'Sign in to Atlas' }), el('p', { text: 'Keep your chats, memory and saved tasks on every device.' })),
+    googleBtn(), note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'));
+  const label = { idle: 'Not synced yet', syncing: 'Syncing…', synced: 'Up to date', error: 'Sync problem' }[s.status] || '';
+  return page('Account', '#/settings', group('', el('div', { class: 'rowi' }, el('span', { class: 'lead' }, icon('user')), el('span', { class: 'tx' }, u.name, el('small', { text: u.email })))),
+    group('Sync', el('div', { class: 'rowi' }, el('span', { class: 'tx' }, label, s.error ? el('small', { text: s.error }) : null)), el('button', { class: 'rowi', onclick: () => auth.syncNow() }, el('span', { class: 'tx', text: 'Sync now' }))),
+    group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Sign out?', 'Your chats stay on this device and stop syncing until you sign in again.', 'Sign out', false)) { await auth.signOut(); refresh(); } } }, el('span', { class: 'tx', text: 'Sign out' }))),
+    note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'));
+}
+const PAGES = { account: accountPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
 export const renderPage = (name) => (PAGES[name] ? PAGES[name]() : null);
