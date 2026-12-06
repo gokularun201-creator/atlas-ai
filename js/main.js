@@ -19,15 +19,17 @@ st.subscribe(paintDrawer);
 
 let pageEl = null;
 function route() {
+  const keep = pageEl ? pageEl.querySelector('.body')?.scrollTop : 0;
   const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
   if (pageEl) { pageEl.remove(); pageEl = null; }
   if (!st.S().onboarded && h === 'chat') { location.hash = '#/welcome'; return; }
   if (h === 'chat') { renderChat(main, openDrawer); return; }
   const p = renderPage(h);
   if (!p) { location.hash = '#/chat'; return; }
-  pageEl = p; app.append(p);
+  pageEl = p; app.append(p); if (keep) { const b = p.querySelector('.body'); if (b) b.scrollTop = keep; }
 }
 window.addEventListener('hashchange', route);
+document.addEventListener('atlas:refresh', route);
 document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/?/, '') || 'chat') === 'chat') renderChat(main, openDrawer); });
 route();
 

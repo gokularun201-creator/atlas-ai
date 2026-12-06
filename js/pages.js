@@ -4,6 +4,7 @@ import { askModel, phone } from './api.js';
 import { toast, confirmDialog, promptDialog } from './ui.js';
 import { runTask } from './chat.js';
 
+const refresh = () => document.dispatchEvent(new Event('atlas:refresh'));
 export const REPO = 'https://github.com/gokularun201-creator/atlas-app';
 export function applyTheme() {
   const r = document.documentElement; const s = st.S();
@@ -73,29 +74,29 @@ function phonePage() {
   return page('Phone control', '#/settings',
     note('Run tasks on the Atlas Android app from here. On your phone: Settings → Advanced → Connect a computer → MCP → Remote. Atlas answers on a private address, so this site needs a public https address in front of it: Atlas’s self-hosted gateway, or a tunnel such as Tailscale Funnel or Cloudflare Tunnel.'),
     group('Connection', field('MCP endpoint', ep), field('Token', tk)), el('div', { class: 'row', style: null }, test, recent), out, list,
-    group('Messages in chat go to', seg([['auto', 'Automatic'], ['phone', 'Phone'], ['ask', 'AI model']], s.mode, (v) => { st.setS({ mode: v }); location.hash = '#/phone'; })),
+    group('Messages in chat go to', seg([['auto', 'Automatic'], ['phone', 'Phone'], ['ask', 'AI model']], s.mode, (v) => { st.setS({ mode: v }); refresh(); })),
     group('Get the app', link('download', 'Download Atlas APK', '', '#/about', 'Android 11+ · free · open source')));
 }
 function personaPage() {
   const s = st.S(); const ta = el('textarea', { rows: 5, value: s.personaText || '', placeholder: 'Describe how Atlas should behave' });
-  return page('Persona', '#/settings', group('Style', Object.entries(st.PERSONAS).map(([k, v]) => el('button', { class: 'rowi', onclick: () => { st.setS({ persona: k }); location.hash = '#/persona'; } },
+  return page('Persona', '#/settings', group('Style', Object.entries(st.PERSONAS).map(([k, v]) => el('button', { class: 'rowi', onclick: () => { st.setS({ persona: k }); refresh(); } },
     el('span', { class: 'tx' }, v[0], el('small', { text: v[1] || 'Write your own instructions below' })), k === s.persona ? icon('check', 'sm') : null))),
-    group('Custom instructions', field('Used when “Custom” is selected', ta)), el('div', { class: 'row', style: null }, el('button', { class: 'btn', onclick: () => { st.setS({ personaText: ta.value, persona: ta.value.trim() ? 'custom' : s.persona }); toast('Saved'); location.hash = '#/persona'; }, text: 'Save' })));
+    group('Custom instructions', field('Used when “Custom” is selected', ta)), el('div', { class: 'row', style: null }, el('button', { class: 'btn', onclick: () => { st.setS({ personaText: ta.value, persona: ta.value.trim() ? 'custom' : s.persona }); toast('Saved'); refresh(); }, text: 'Save' })));
 }
 const ACC = { Blue: '#0A7CFF', Indigo: '#5856D6', Purple: '#9B3FD9', Pink: '#E0306A', Teal: '#0A8F8A', Graphite: '#3A3A3C' };
 function appearancePage() {
   const s = st.S();
   return page('Language & appearance', '#/settings',
-    group('Theme', seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme, (v) => { st.setS({ theme: v }); applyTheme(); location.hash = '#/appearance'; })),
-    group('Accent', el('div', { class: 'swatches' }, Object.entries(ACC).map(([k, c]) => { const b = el('button', { class: 'sw' + (k === s.accent ? ' on' : ''), title: k, 'aria-label': k, onclick: () => { st.setS({ accent: k }); applyTheme(); location.hash = '#/appearance'; } }); b.style.setProperty('--c', c); return b; }))),
+    group('Theme', seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme, (v) => { st.setS({ theme: v }); applyTheme(); refresh(); })),
+    group('Accent', el('div', { class: 'swatches' }, Object.entries(ACC).map(([k, c]) => { const b = el('button', { class: 'sw' + (k === s.accent ? ' on' : ''), title: k, 'aria-label': k, onclick: () => { st.setS({ accent: k }); applyTheme(); refresh(); } }); b.style.setProperty('--c', c); return b; }))),
     group('Language', el('div', { class: 'rowi' }, el('span', { class: 'tx' }, 'Language', el('small', { text: 'Atlas replies in the language you write in. The web interface is in English.' })))));
 }
 function memoryPage() {
   const mem = st.memory(); const sv = st.saved();
-  const addMem = async () => { const t = await promptDialog('Add a memory', 'Something Atlas should always know about you.', '', 'text', true); if (t) { mem.push({ id: uid(), text: t }); st.save(); location.hash = '#/memory'; } };
+  const addMem = async () => { const t = await promptDialog('Add a memory', 'Something Atlas should always know about you.', '', 'text', true); if (t) { mem.push({ id: uid(), text: t }); st.save(); refresh(); } };
   return page('Memory & skills', '#/settings',
     note('Memories are added to every AI chat so Atlas knows your preferences. They stay in this browser.'),
-    group('Memory', mem.length ? mem.map((m) => el('div', { class: 'rowi' }, el('span', { class: 'tx', text: m.text }), el('button', { class: 'ic-btn', title: 'Delete', onclick: () => { st.memory().splice(st.memory().findIndex((x) => x.id === m.id), 1); st.save(); location.hash = '#/memory'; } }, icon('trash', 'sm')))) : el('div', { class: 'empty-note', text: 'No memories yet' }),
+    group('Memory', mem.length ? mem.map((m) => el('div', { class: 'rowi' }, el('span', { class: 'tx', text: m.text }), el('button', { class: 'ic-btn', title: 'Delete', onclick: () => { st.memory().splice(st.memory().findIndex((x) => x.id === m.id), 1); st.save(); refresh(); } }, icon('trash', 'sm')))) : el('div', { class: 'empty-note', text: 'No memories yet' }),
       el('button', { class: 'rowi', onclick: addMem }, el('span', { class: 'lead' }, icon('plus')), el('span', { class: 'tx', text: 'Add memory' }))),
     group('Saved tasks', link('bolt', 'Saved & scheduled tasks', String(sv.length || ''), '#/plans', 'Reusable prompts you can run on your phone')));
 }
@@ -115,10 +116,10 @@ function taskForm(t) {
 function plansPage() {
   const rows = st.saved().map((t) => el('div', { class: 'rowi' }, el('span', { class: 'tx' }, t.title, el('small', { text: (t.time ? 'Daily at ' + t.time + ' · ' : '') + t.goal.slice(0, 80) })),
     el('button', { class: 'ic-btn', title: 'Run now', onclick: () => { if (!st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; } if (!st.current()) st.newChat(); runTask(st.current(), t.goal); location.hash = '#/chat'; } }, icon('play', 'sm')),
-    el('button', { class: 'ic-btn', title: 'Edit', onclick: async () => { const n = await taskForm(t); if (n) { Object.assign(t, n); st.save(); location.hash = '#/plans'; } } }, icon('edit', 'sm')),
-    el('button', { class: 'ic-btn', title: 'Delete', onclick: async () => { if (await confirmDialog('Delete this task?', t.title)) { st.saved().splice(st.saved().indexOf(t), 1); st.save(); location.hash = '#/plans'; } } }, icon('trash', 'sm'))));
+    el('button', { class: 'ic-btn', title: 'Edit', onclick: async () => { const n = await taskForm(t); if (n) { Object.assign(t, n); st.save(); refresh(); } } }, icon('edit', 'sm')),
+    el('button', { class: 'ic-btn', title: 'Delete', onclick: async () => { if (await confirmDialog('Delete this task?', t.title)) { st.saved().splice(st.saved().indexOf(t), 1); st.save(); refresh(); } } }, icon('trash', 'sm'))));
   return page('Scheduled tasks', '#/chat', group('', rows.length ? rows : el('div', { class: 'empty-note', text: 'No saved tasks yet' }),
-    el('button', { class: 'rowi', onclick: async () => { const n = await taskForm(null); if (n) { st.saved().push(n); st.save(); location.hash = '#/plans'; } } }, el('span', { class: 'lead' }, icon('plus')), el('span', { class: 'tx', text: 'New task' }))),
+    el('button', { class: 'rowi', onclick: async () => { const n = await taskForm(null); if (n) { st.saved().push(n); st.save(); refresh(); } } }, el('span', { class: 'lead' }, icon('plus')), el('span', { class: 'tx', text: 'New task' }))),
     note('Saved tasks appear under “Saved tasks” in the chat + menu. Timed tasks run while this page is open in a tab and your phone is connected.'));
 }
 function usagePage() {
@@ -135,7 +136,7 @@ function backupPage() {
   const dl = () => { const a = el('a', { href: URL.createObjectURL(new Blob([st.exportAll()], { type: 'application/json' })), download: 'atlas-backup-' + dayKey() + '.json' }); document.body.append(a); a.click(); a.remove(); };
   return page('Backup & data', '#/settings', group('', el('button', { class: 'rowi', onclick: dl }, el('span', { class: 'lead' }, icon('download')), el('span', { class: 'tx' }, 'Export backup', el('small', { text: 'Chats, memories, tasks and settings. API key and token are not included.' }))),
     el('button', { class: 'rowi', onclick: () => file.click() }, el('span', { class: 'lead' }, icon('upload')), el('span', { class: 'tx', text: 'Import backup' })), file),
-    group('Auto-archive chats', seg([[0, 'Off'], [7, '7 days'], [30, '30 days'], [90, '90 days']], st.S().autoArchiveDays, (v) => { st.setS({ autoArchiveDays: v }); location.hash = '#/backup'; })),
+    group('Auto-archive chats', seg([[0, 'Off'], [7, '7 days'], [30, '30 days'], [90, '90 days']], st.S().autoArchiveDays, (v) => { st.setS({ autoArchiveDays: v }); refresh(); })),
     group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Delete all data?', 'Chats, memories, tasks, keys and settings in this browser will be removed.', 'Delete everything')) { st.wipe(); applyTheme(); location.hash = '#/welcome'; } } }, el('span', { class: 'tx', text: 'Delete all data' }))));
 }
 function advancedPage() {

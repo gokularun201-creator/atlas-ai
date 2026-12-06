@@ -47,9 +47,9 @@ export function renderDrawer(root, closeDrawer) {
 }
 function chatMenu(c) {
   menu(c.title, [
-    { label: 'Rename', icon: 'edit', onClick: async () => { const t = await promptDialog('Rename chat', '', c.title); if (t) { c.title = t; st.save(); } } },
-    { label: c.pinned ? 'Unpin' : 'Pin', icon: 'pin', onClick: () => { c.pinned = !c.pinned; st.save(); } },
-    { label: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => { c.archived = !c.archived; st.save(); } },
+    { label: 'Rename', icon: 'edit', onClick: async () => { const t = await promptDialog('Rename chat', '', c.title); if (t) { c.title = t; st.save(); document.dispatchEvent(new Event('atlas:chat')); } } },
+    { label: c.pinned ? 'Unpin' : 'Pin', icon: 'pin', onClick: () => { c.pinned = !c.pinned; st.save(); document.dispatchEvent(new Event('atlas:chat')); } },
+    { label: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => { c.archived = !c.archived; st.save(); document.dispatchEvent(new Event('atlas:chat')); } },
     { label: 'Delete', icon: 'trash', danger: true, onClick: async () => { if (await confirmDialog('Delete this chat?', `“${c.title}” will be deleted.`)) { st.deleteChat(c.id); document.dispatchEvent(new Event('atlas:chat')); } } },
   ]);
 }
