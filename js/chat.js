@@ -1,0 +1,198 @@
+import { el, icon, md, groupLabel, $ } from './util.js';
+import * as st from './store.js';
+import { askModel, phone } from './api.js';
+import { toast, menu, confirmDialog, promptDialog } from './ui.js';
+
+export const IDEAS = ['Navigate to the nearest coffee shop', 'Open the camera and take a photo', 'Text Mom: I’m home', 'Search today’s tech news',
+  'Turn on dark mode', 'Play some relaxing music', 'What do my latest emails say?', 'Find my most recent screenshot'];
+const TERMINAL = ['done', 'failed', 'cancelled', 'completed', 'error'];
+const cards = new Map(); const polling = new Set();
+let busy = false, draft = '';
+
+// ================= drawer =================
+export function renderDrawer(root, closeDrawer) {
+  const q = el('input', { placeholder: 'Search chats', 'aria-label': 'Search chats' });
+  const list = el('div', { class: 'd-scroll' });
+  let showArchived = false;
+  const go = (h) => () => { closeDrawer(); location.hash = h; };
+  const paint = () => {
+    list.replaceChildren();
+    const term = q.value.trim().toLowerCase();
+    let items = st.chats().filter((c) => (showArchived ? c.archived : !c.archived) && (!term || c.title.toLowerCase().includes(term) || c.messages.some((m) => (m.text || '').toLowerCase().includes(term))));
+    items = items.sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
+    if (!items.length) list.append(el('div', { class: 'empty-note', text: term ? 'No matching chats' : showArchived ? 'No archived chats' : 'No chats yet' }));
+    let last = '';
+    for (const c of items) {
+      const label = c.pinned ? 'Pinned' : groupLabel(c.updated);
+      if (label !== last) { list.append(el('div', { class: 'd-sec', text: label })); last = label; }
+      const row = el('button', { class: 'd-row' + (c.id === st.current()?.id ? ' on' : ''), onclick: () => { st.setCurrent(c.id); closeDrawer(); location.hash = '#/chat'; document.dispatchEvent(new Event('atlas:chat')); } },
+        c.pinned ? icon('pin', 'sm') : null, el('span', { class: 't', text: c.title }),
+        el('span', { class: 'more', title: 'Chat options', onclick: (e) => { e.stopPropagation(); chatMenu(c); } }, icon('more', 'sm')));
+      list.append(row);
+    }
+  };
+  q.addEventListener('input', paint);
+  root.replaceChildren(
+    el('div', { class: 'd-head' }, el('div', { class: 'logo', text: 'A' }), el('b', { text: 'Atlas' })),
+    el('div', { class: 'search' }, icon('search', 'sm'), q),
+    el('button', { class: 'd-new', onclick: () => { st.newChat(); closeDrawer(); location.hash = '#/chat'; document.dispatchEvent(new Event('atlas:chat')); } }, icon('edit', 'sm'), 'New chat'),
+    list,
+    el('div', { class: 'd-foot' },
+      el('button', { class: 'd-row', onclick: () => { showArchived = !showArchived; paint(); } }, icon('archive', 'sm'), el('span', { class: 't', text: showArchived ? 'Back to recent' : 'Archived' })),
+      el('button', { class: 'd-row', onclick: go('#/plans') }, icon('clock', 'sm'), el('span', { class: 't', text: 'Scheduled tasks' })),
+      el('button', { class: 'd-row', onclick: go('#/phone') }, icon('phone', 'sm'), el('span', { class: 't', text: 'Phone control' })),
+      el('button', { class: 'd-row', onclick: go('#/memory') }, icon('bulb', 'sm'), el('span', { class: 't', text: 'Memory & skills' })),
+      el('button', { class: 'd-row', onclick: go('#/settings') }, icon('sliders', 'sm'), el('span', { class: 't', text: 'Settings' }))));
+  paint(); return paint;
+}
+function chatMenu(c) {
+  menu(c.title, [
+    { label: 'Rename', icon: 'edit', onClick: async () => { const t = await promptDialog('Rename chat', '', c.title); if (t) { c.title = t; st.save(); } } },
+    { label: c.pinned ? 'Unpin' : 'Pin', icon: 'pin', onClick: () => { c.pinned = !c.pinned; st.save(); } },
+    { label: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => { c.archived = !c.archived; st.save(); } },
+    { label: 'Delete', icon: 'trash', danger: true, onClick: async () => { if (await confirmDialog('Delete this chat?', `“${c.title}” will be deleted.`)) { st.deleteChat(c.id); document.dispatchEvent(new Event('atlas:chat')); } } },
+  ]);
+}
+
+// ================= chat pane =================
+export function renderChat(root, openDrawer) {
+  const c = st.current();
+  const scroll = el('div', { class: 'scroll', id: 'scroll' });
+  const col = el('div', { class: 'col' }); scroll.append(col);
+  const ta = el('textarea', { rows: 1, placeholder: 'Message Atlas', 'aria-label': 'Message', value: draft });
+  const send = el('button', { class: 'send', title: 'Send', 'aria-label': 'Send' }, icon('send'));
+  const mode = () => (st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'ask') : st.S().mode);
+  const modeBtn = el('button', { class: 'mode', title: 'Where messages go' });
+  const paintMode = () => { const m = mode(); modeBtn.className = 'mode' + (m === 'phone' ? ' phone' : ''); modeBtn.replaceChildren(icon(m === 'phone' ? 'phone' : 'sparkle', 'sm'), m === 'phone' ? 'Phone' : 'Ask'); };
+  modeBtn.addEventListener('click', () => {
+    const next = mode() === 'phone' ? 'ask' : 'phone';
+    if (next === 'phone' && !st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; }
+    st.setS({ mode: next }); paintMode(); toast(next === 'phone' ? 'Messages run as tasks on your phone' : 'Messages go to the AI model');
+  });
+  const paintSend = () => { send.disabled = busy || !ta.value.trim(); };
+  ta.addEventListener('input', () => { draft = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; paintSend(); });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } });
+  const doSend = () => { const t = ta.value.trim(); if (!t || busy) return; ta.value = ''; draft = ''; ta.style.height = 'auto'; paintSend(); submit(t); };
+  send.addEventListener('click', doSend);
+
+  const plus = el('button', { class: 'ic-btn', title: 'More', 'aria-label': 'More', onclick: () => menu('', [
+    { label: 'Change model', icon: 'cpu', onClick: () => { location.hash = '#/settings/model'; } },
+    { label: 'Saved tasks', icon: 'bolt', onClick: () => savedPicker(ta, paintSend) },
+    { label: 'Paste from clipboard', icon: 'copy', onClick: async () => { try { ta.value += await navigator.clipboard.readText(); ta.dispatchEvent(new Event('input')); } catch (e) { toast('Clipboard not available'); } } },
+    { label: 'Memory & skills', icon: 'bulb', onClick: () => { location.hash = '#/memory'; } },
+  ]) }, icon('plus'));
+
+  const s = st.S();
+  const modelChip = el('button', { class: 'chip only-wide', title: 'Change model', onclick: () => { location.hash = '#/settings/model'; } }, icon('cpu', 'sm'), el('span', { text: s.model || 'Set model' }));
+  const phoneChip = el('button', { class: 'chip', title: 'Phone control', onclick: () => { location.hash = '#/phone'; } }, el('i', { class: 'dot ' + (st.phoneReady() ? 'ok' : '') }), el('span', { text: st.phoneReady() ? 'Phone' : 'No phone' }));
+  const top = el('div', { class: 'topbar' },
+    el('button', { class: 'ic-btn only-narrow', title: 'Chats', 'aria-label': 'Chats', onclick: openDrawer }, icon('menu')),
+    el('div', { class: 'title', text: c ? c.title : 'Atlas' }), modelChip, phoneChip,
+    el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => c ? chatMenu(c) : toast('Nothing to show yet') }, icon('more')));
+  root.replaceChildren(top, scroll, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Atlas can make mistakes. Check important information.' })));
+  paintMode(); paintSend(); paintMessages(col);
+  if (c) c.messages.filter((m) => m.role === 'task' && m.task && !TERMINAL.includes(m.task.status) && m.task.id) .forEach(pollTask);
+  scroll.scrollTop = scroll.scrollHeight;
+}
+function savedPicker(ta, paintSend) {
+  const items = st.saved().map((t) => ({ label: t.title, icon: 'bolt', onClick: () => { ta.value = t.goal; ta.dispatchEvent(new Event('input')); ta.focus(); } }));
+  if (!items.length) { toast('No saved tasks yet. Add some under Scheduled tasks.'); return; }
+  menu('Saved tasks', items);
+}
+function paintMessages(col) {
+  col.replaceChildren(); cards.clear();
+  const c = st.current();
+  if (!c || !c.messages.length) {
+    col.append(el('div', { class: 'empty' }, el('div', { class: 'logo big', text: 'A' }), el('h2', { text: 'What should Atlas do?' }),
+      el('div', { class: 'ideas' }, IDEAS.map((t) => el('button', { class: 'idea', onclick: () => submit(t), text: t })))));
+    return;
+  }
+  const lastAssistant = [...c.messages].reverse().find((m) => m.role === 'assistant');
+  for (const m of c.messages) col.append(renderMsg(m, m === lastAssistant));
+  if (busy) col.append(el('div', { class: 'msg', id: 'typing' }, el('div', { class: 'typing' }, el('i'), el('i'), el('i'))));
+}
+function renderMsg(m, isLast) {
+  if (m.role === 'user') return el('div', { class: 'msg user' }, el('div', { class: 'bubble', text: m.text }));
+  if (m.role === 'error') return el('div', { class: 'msg' }, el('div', { class: 'err', text: m.text }));
+  if (m.role === 'task') return taskCard(m);
+  const acts = el('div', { class: 'acts' },
+    el('button', { title: 'Copy', onclick: () => { navigator.clipboard?.writeText(m.text).then(() => toast('Copied'), () => toast('Copy failed')); } }, icon('copy', 'sm')),
+    isLast ? el('button', { title: 'Regenerate', onclick: () => regenerate(m) }, icon('refresh', 'sm')) : null,
+    el('button', { title: 'Run this on my phone', onclick: () => { if (!st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; } runTask(st.current(), m.text.slice(0, 1500)); } }, icon('phone', 'sm')));
+  return el('div', { class: 'msg' }, md(m.text), acts);
+}
+
+// ================= sending =================
+function rerender() { const col = $('#scroll .col'); if (col) { paintMessages(col); const sc = $('#scroll'); sc.scrollTop = sc.scrollHeight; } }
+export async function submit(text) {
+  if (busy) return;
+  let c = st.current(); if (!c) c = st.newChat();
+  st.addMsg(c, { role: 'user', text });
+  const m = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'ask') : st.S().mode;
+  if (m === 'phone' && st.phoneReady()) { rerender(); return runTask(c, text); }
+  await ask(c);
+}
+async function ask(c) {
+  busy = true; rerender(); document.dispatchEvent(new Event('atlas:busy'));
+  try { const reply = await askModel(c.messages); st.addMsg(c, { role: 'assistant', text: reply }); }
+  catch (e) { st.addMsg(c, { role: 'error', text: e.message }); }
+  busy = false; if (st.current()?.id === c.id) rerender(); document.dispatchEvent(new Event('atlas:busy'));
+}
+async function regenerate(m) {
+  const c = st.current(); if (!c || busy) return;
+  c.messages = c.messages.filter((x) => x.id !== m.id); st.save(); await ask(c);
+}
+
+// ================= phone tasks =================
+const pick = (d, keys) => { for (const k of keys) if (d && d[k] !== undefined && d[k] !== null && d[k] !== '') return d[k]; return null; };
+const asText = (v) => (typeof v === 'string' ? v : v === null ? '' : JSON.stringify(v, null, 2));
+function statusOf(d) { return String((d && (d.status || d.state)) || 'running').toLowerCase(); }
+function taskCard(m) {
+  const t = m.task || {}; const pill = el('span', { class: 'pill' }); const body = el('div'); const row = el('div', { class: 'row' });
+  const card = el('div', { class: 'msg' }, el('div', { class: 'card' },
+    el('div', { class: 'h' }, icon('phone', 'sm'), el('span', { text: 'Task on your phone' }), el('span', { style: null }), pill),
+    el('div', { class: 'goal', text: m.text }), body, row));
+  const update = () => {
+    const tk = m.task || {}; const d = tk.data || {}; const s = tk.status || 'starting';
+    pill.textContent = ({ starting: 'Starting', running: 'Running', waiting_for_answer: 'Needs your answer', done: 'Done', completed: 'Done', failed: 'Failed', cancelled: 'Cancelled', error: 'Error' })[s] || s;
+    pill.className = 'pill ' + (['done', 'completed'].includes(s) ? 'ok' : ['failed', 'cancelled', 'error'].includes(s) ? 'bad' : s === 'waiting_for_answer' ? 'warn' : '');
+    body.replaceChildren();
+    const q = s === 'waiting_for_answer' ? pick(d, ['question', 'prompt', 'ask']) : null;
+    const out = q || pick(d, ['result', 'answer', 'final_answer', 'summary', 'output', 'message', 'progress', 'detail']);
+    if (out) body.append(el('pre', { text: asText(out) }));
+    if (tk.error) body.append(el('div', { class: 'err', text: tk.error }));
+    row.replaceChildren();
+    if (s === 'waiting_for_answer') {
+      const inp = el('input', { placeholder: 'Your answer', style: null, 'aria-label': 'Answer' });
+      row.append(inp, el('button', { class: 'btn', onclick: async () => { const text = inp.value.trim(); if (!text) return; try { await phone('atlas_answer', { task_id: tk.id, text }); inp.value = ''; toast('Sent'); } catch (e) { toast(e.message); } }, text: 'Send answer' }));
+    }
+    if (tk.id && !TERMINAL.includes(s)) row.append(el('button', { class: 'btn danger', onclick: async () => { try { await phone('atlas_cancel_task', { task_id: tk.id }); m.task.status = 'cancelled'; st.save(); update(); } catch (e) { toast(e.message); } }, text: 'Cancel' }));
+    if (TERMINAL.includes(s) && st.S().keepRunDetails && Object.keys(d).length) row.append(el('details', {}, el('summary', { text: 'Details' }), el('pre', { text: JSON.stringify(d, null, 2) })));
+  };
+  cards.set(m.id, update); update(); return card;
+}
+async function runTask(c, goal) {
+  const m = st.addMsg(c, { role: 'task', text: goal, task: { id: null, status: 'starting', data: null } });
+  rerender();
+  try {
+    const j = await phone('atlas_run_task', { goal, request_id: crypto.randomUUID() });
+    const d = j.data || {}; m.task.id = d.task_id || d.id || null; m.task.data = typeof d === 'object' ? d : { message: d }; m.task.status = statusOf(m.task.data);
+    if (!m.task.id) { m.task.error = 'Atlas did not return a task id. Check the connection under Phone control.'; m.task.status = 'error'; }
+    st.save(); cards.get(m.id)?.();
+    if (m.task.id) pollTask(m);
+  } catch (e) { m.task.status = 'error'; m.task.error = e.message; st.save(); cards.get(m.id)?.(); }
+}
+async function pollTask(m) {
+  if (polling.has(m.id)) return; polling.add(m.id);
+  try {
+    for (let i = 0; i < 400; i++) {
+      const j = await phone('atlas_wait_task', { task_id: m.task.id, timeout_s: 20 });
+      m.task.data = j.data && typeof j.data === 'object' ? j.data : { message: j.data }; m.task.status = statusOf(m.task.data); m.task.error = null;
+      st.save(); cards.get(m.id)?.();
+      if (TERMINAL.includes(m.task.status)) break;
+      await new Promise((r) => setTimeout(r, m.task.status === 'waiting_for_answer' ? 3000 : 300));
+    }
+  } catch (e) { m.task.error = e.message; st.save(); cards.get(m.id)?.(); }
+  polling.delete(m.id);
+}
+export { runTask };

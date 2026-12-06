@@ -1,12 +1,12 @@
-# Atlas AI
+﻿# Atlas (web)
 
-A single website with three things:
+A web version of the Atlas assistant UI, styled after the Atlas Android app (same palette, light/dark, 6 accents, chat drawer):
 
-1. **Landing page**: introduces Atlas AI and links to the Atlas APK.
-2. **Agent**: a web chat agent. Bring your own key (Anthropic, OpenAI, Gemini, OpenRouter, Groq, or any OpenAI-compatible API). Keys stay in your browser and are only forwarded per request.
-3. **Phone remote**: send tasks to the [Atlas](https://github.com/gokularun201-creator/atlas-app) Android agent from any browser, watch progress, answer questions, cancel.
+- **Chat** with your own AI model (Gemini, Anthropic, OpenAI, OpenRouter, Groq, APInex or any OpenAI-compatible API), conversation history, pin/archive/rename/delete, search, markdown replies.
+- **Phone control**: run tasks on the Atlas Android app from the chat, with live task cards (status, questions, answers, cancel).
+- **Memory & skills**, saved and scheduled tasks, personas, usage, backup/restore, theme and accent.
 
-The Atlas Android app is a renamed fork of [Mika](https://github.com/wangzan101/Mika) by wangzan101 (Apache-2.0). This repo contains none of its code; it only talks to the app’s documented MCP endpoint.
+The Atlas Android app is a renamed fork of [Mika](https://github.com/wangzan101/Mika) by wangzan101 (Apache-2.0). This repo contains none of its code.
 
 ## Deploy to Vercel
 
@@ -50,3 +50,4 @@ npx vercel dev
 ## License
 
 MIT
+

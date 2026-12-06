@@ -1,4 +1,4 @@
-const { checkAccess, assertPublicHttps } = require('./_lib');
+﻿const { checkAccess, assertPublicHttps } = require('./_lib');
 
 const PRESETS = {
   openai: 'https://api.openai.com/v1',
@@ -43,11 +43,13 @@ module.exports = async (req, res) => {
 
   try {
     let reply = '';
+    let usage = null;
     if (provider === 'anthropic') {
       const j = await post('https://api.anthropic.com/v1/messages',
         { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
         { model, max_tokens: 2048, ...(sys ? { system: sys } : {}), messages: msgs });
       reply = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+      usage = { in: j.usage?.input_tokens, out: j.usage?.output_tokens };
     } else if (provider === 'gemini') {
       const j = await post(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -57,6 +59,7 @@ module.exports = async (req, res) => {
           contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
         });
       reply = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+      usage = { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount };
     } else if (provider === 'openai' || PRESETS[provider] || provider === 'custom') {
       let base = PRESETS[provider] || PRESETS.openai;
       if (provider === 'custom') {
@@ -66,10 +69,11 @@ module.exports = async (req, res) => {
       const j = await post(`${base}/chat/completions`, { Authorization: `Bearer ${apiKey}` },
         { model, messages: [...(sys ? [{ role: 'system', content: sys }] : []), ...msgs] });
       reply = j.choices?.[0]?.message?.content || '';
+      usage = { in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens };
     } else {
       return res.status(400).json({ error: 'Unknown provider.' });
     }
-    return res.status(200).json({ reply: reply || '(empty reply)' });
+    return res.status(200).json({ reply: reply || '(empty reply)', usage });
   } catch (e) {
     return res.status(502).json({ error: e.message || 'Request failed.' });
   }
