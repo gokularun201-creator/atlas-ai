@@ -155,6 +155,7 @@ function aboutPage() {
     note('The Atlas Android app is a renamed fork of the open-source Mika project by wangzan101, released under the Apache License 2.0. All credit for the original work goes to its author.'),
     group('', el('a', { class: 'rowi', href: 'https://github.com/wangzan101/Mika', target: '_blank', rel: 'noopener' }, el('span', { class: 'tx', text: 'Original project: Mika' }), el('span', { class: 'chev' }, icon('chevR', 'sm')))));
 }
+const legal = () => el('div', { class: 'note' }, el('a', { href: '/privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }), ' · ', el('a', { href: '/terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }));
 function googleBtn() {
   if (!auth.configured() || auth.user()) return null;
   return el('div', { class: 'row' }, el('button', { class: 'gbtn', onclick: () => auth.signInGoogle().catch((e) => toast(e.message)) }, el('span', { class: 'gbadge', text: 'G' }), 'Continue with Google'));
@@ -163,12 +164,12 @@ function accountPage() {
   const u = auth.user(); const s = auth.syncStatus();
   if (!auth.configured()) return page('Account', '#/settings', note('Google sign-in is not set up on this server yet.'));
   if (!u) return page('Account', '#/settings', el('div', { class: 'hero' }, el('div', { class: 'logo big', text: 'A' }), el('h1', { text: 'Sign in to Atlas' }), el('p', { text: 'Keep your chats, memory and saved tasks on every device.' })),
-    googleBtn(), note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'));
+    googleBtn(), note('Anyone with a Google account can sign in. Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'), legal());
   const label = { idle: 'Not synced yet', syncing: 'Syncing…', synced: 'Up to date', error: 'Sync problem' }[s.status] || '';
   return page('Account', '#/settings', group('', el('div', { class: 'rowi' }, el('span', { class: 'lead' }, icon('user')), el('span', { class: 'tx' }, u.name, el('small', { text: u.email })))),
     group('Sync', el('div', { class: 'rowi' }, el('span', { class: 'tx' }, label, s.error ? el('small', { text: s.error }) : null)), el('button', { class: 'rowi', onclick: () => auth.syncNow() }, el('span', { class: 'tx', text: 'Sync now' }))),
     group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Sign out?', 'Your chats stay on this device and stop syncing until you sign in again.', 'Sign out', false)) { await auth.signOut(); refresh(); } } }, el('span', { class: 'tx', text: 'Sign out' }))),
-    note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'));
+    note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'), legal());
 }
 const PAGES = { account: accountPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
 export const renderPage = (name) => (PAGES[name] ? PAGES[name]() : null);

@@ -42,3 +42,11 @@ export function picker(title, options, current) {
     d.addEventListener('close', () => res(d.returnValue && d.returnValue !== 'cancel' ? d.returnValue : null)); open(d);
   });
 }
+/** Choice dialog: options [{value,label,cls}] -> value or null */
+export function choiceDialog(title, body, options) {
+  return new Promise((res) => {
+    const d = el('dialog', {}, el('div', { class: 'dlg-h', text: title }), el('div', { class: 'dlg-b', text: body }),
+      el('div', { class: 'dlg-f', style: null }, options.map((o) => el('button', { class: o.cls || 'btn sec', onclick: () => d.close(o.value), text: o.label }))));
+    d.addEventListener('close', () => res(d.returnValue && d.returnValue !== 'cancel' ? d.returnValue : null)); open(d);
+  });
+}

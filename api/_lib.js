@@ -8,25 +8,41 @@ const fails = new Map(); // best-effort per-instance limiter for wrong codes
 const WINDOW = 10 * 60 * 1000, MAX_FAILS = 10;
 function clientIp(req) { return String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim(); }
 
-const tokenCache = new Map();
-async function supabaseAllowed(req) {
+const tokenCache = new Map(); const userHits = new Map();
+const USER_WINDOW = 10 * 60 * 1000, USER_MAX = 240; // per signed-in user, best effort per instance
+function userLimited(uid) {
+  const now = Date.now(); const arr = (userHits.get(uid) || []).filter((t) => now - t < USER_WINDOW); arr.push(now); userHits.set(uid, arr);
+  if (userHits.size > 5000) userHits.clear();
+  return arr.length > USER_MAX;
+}
+// Returns { ok, uid }. Any signed-in user with a confirmed email is allowed when ALLOW_ANY_GOOGLE_USER=1,
+// otherwise only emails listed in ALLOWED_EMAILS.
+async function supabaseUser(req) {
   const url = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY;
+  const open = process.env.ALLOW_ANY_GOOGLE_USER === '1';
   const allow = String(process.env.ALLOWED_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
   const tok = String(req.headers['x-atlas-token'] || '');
-  if (!url || !anon || !allow.length || !tok || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) return false;
+  if (!url || !anon || !tok || (!open && !allow.length) || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) return { ok: false };
   const key = crypto.createHash('sha256').update(tok).digest('hex'); const c = tokenCache.get(key);
-  if (c && c.exp > Date.now()) return c.ok;
-  let ok = false;
+  if (c && c.exp > Date.now()) return c.v;
+  let v = { ok: false };
   try {
     const r = await fetch(url + '/auth/v1/user', { headers: { apikey: anon, Authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(8000) });
-    if (r.ok) { const u = await r.json(); ok = !!u.email && !!(u.email_confirmed_at || u.confirmed_at) && allow.includes(String(u.email).toLowerCase()); }
+    if (r.ok) {
+      const u = await r.json(); const email = String(u.email || '').toLowerCase();
+      if (email && u.id && (u.email_confirmed_at || u.confirmed_at) && (open || allow.includes(email))) v = { ok: true, uid: u.id };
+    }
   } catch { /* treat as not allowed */ }
-  tokenCache.set(key, { ok, exp: Date.now() + 60000 }); if (tokenCache.size > 500) tokenCache.clear();
-  return ok;
+  tokenCache.set(key, { v, exp: Date.now() + 60000 }); if (tokenCache.size > 500) tokenCache.clear();
+  return v;
 }
 
 async function checkAccess(req, res) {
-  if (await supabaseAllowed(req)) return true;
+  const su = await supabaseUser(req);
+  if (su.ok) {
+    if (userLimited(su.uid)) { res.status(429).json({ error: 'You are sending requests too quickly. Please slow down.' }); return false; }
+    return true;
+  }
   const code = process.env.ATLAS_ACCESS_CODE;
   if (!code) { res.status(503).json({ error: 'Server is not configured: set ATLAS_ACCESS_CODE.' }); return false; }
   const ip = clientIp(req); const now = Date.now();

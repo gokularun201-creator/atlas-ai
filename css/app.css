@@ -187,3 +187,6 @@ a.rowi { color: inherit; text-decoration: none; }
 .gbtn { display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 12px; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font-weight: 600; }
 .gbtn:hover { background: #f8f9fa; } .gbadge { font-weight: 800; color: #4285F4; font-size: 1.05rem; font-family: Arial, sans-serif; }
 .hero + .row, .page .hero ~ .row { justify-content: center; }
+
+.page.static { position: static; min-height: 100%; }
+.page.static .hero + div, .page.static .note p { margin: .6em 0; }

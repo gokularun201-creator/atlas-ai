@@ -1,5 +1,5 @@
 import { S, systemPrompt, addUsage, setS } from './store.js';
-import { promptDialog } from './ui.js';
+import { promptDialog, choiceDialog } from './ui.js';
 import * as auth from './auth.js';
 
 async function post(path, body, retried) {
@@ -9,8 +9,14 @@ async function post(path, body, retried) {
   const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !retried) {
-    const code = await promptDialog('Access code', 'This site is protected. Enter the access code set on the server.', '', 'password');
-    if (code) { setS({ accessCode: code }); return post(path, body, true); }
+    const opts = auth.configured() && !auth.user() ? [{ value: 'google', label: 'Continue with Google', cls: 'btn' }] : [];
+    opts.push({ value: 'code', label: 'I have an access code', cls: 'btn sec' }, { value: 'cancel', label: 'Cancel', cls: 'btn sec' });
+    const choice = await choiceDialog('Sign in to continue', auth.user() ? 'This account is not allowed to use the server features. You can use an access code instead.' : 'Sign in with Google to use Atlas. Your chats, memory and saved tasks will sync across your devices.', opts);
+    if (choice === 'google') { await auth.signInGoogle(); throw new Error('Redirecting to Google…'); }
+    if (choice === 'code') {
+      const code = await promptDialog('Access code', 'Enter the access code.', '', 'password');
+      if (code) { setS({ accessCode: code }); return post(path, body, true); }
+    }
   }
   if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
   return j;
