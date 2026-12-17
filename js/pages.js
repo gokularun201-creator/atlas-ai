@@ -1,4 +1,4 @@
-import { el, icon, uid, dayKey } from './util.js';
+﻿import { el, icon, uid, dayKey } from './util.js';
 import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, confirmDialog, promptDialog } from './ui.js';
@@ -44,28 +44,102 @@ function settings() {
   const s = st.S();
   return page('Settings', '#/chat',
     group('', link('user', 'Account', auth.user() ? auth.user().email : (auth.configured() ? 'Sign in' : 'Off'), '#/account')),
-    group('', link('cpu', 'Model', s.apiKey ? s.model : 'Not set', '#/settings/model')),
+    group('', link('cpu', 'Model', s.apiKey ? s.model : 'Not set', '#/settings/model'), link('help', 'How to get an API key', '', '#/keyhelp', 'Step-by-step for Gemini, Groq, Claude, OpenAI and more')),
     group('Capabilities', link('phone', 'Phone control', st.phoneReady() ? 'Connected' : 'Not set', '#/phone'), link('clock', 'Scheduled tasks', String(st.saved().length || ''), '#/plans')),
     group('Preferences', link('user', 'Persona', st.PERSONAS[s.persona]?.[0], '#/persona'), link('globe', 'Language & appearance', s.theme === 'system' ? 'System' : s.theme === 'dark' ? 'Dark' : 'Light', '#/appearance'), link('bulb', 'Memory & skills', String(st.memory().length || ''), '#/memory')),
     group('Data', link('chart', 'Usage', '', '#/usage'), link('db', 'Backup & data', '', '#/backup')),
     group('Advanced', link('shield', 'Access & advanced', '', '#/advanced')),
     group('', link('info', 'About Atlas', 'Web 1.0', '#/about')));
 }
+
+// ---------- API key guides ----------
+export const GUIDE = {
+  gemini: { name: 'Google Gemini', tag: 'Free tier', best: 'Best to start: free, fast, no card needed', url: 'https://aistudio.google.com/apikey', open: 'Open Google AI Studio', fmt: 'Starts with AIza… or AQ.…', model: 'gemini-2.5-flash',
+    steps: ['Open Google AI Studio (button below) and sign in with your Google account.', 'Tap “Create API key”. Choose “Create API key in new project” if it asks.', 'Copy the key it shows you.'],
+    note: 'The free tier has daily limits and is not available in every country. On the free tier Google may use your prompts to improve its products, so do not send private data.' },
+  groq: { name: 'Groq', tag: 'Free tier', best: 'Very fast open models, free to start', url: 'https://console.groq.com/keys', open: 'Open Groq keys page', fmt: 'Starts with gsk_', model: 'llama-3.3-70b-versatile',
+    steps: ['Open the Groq keys page and sign up (Google or email).', 'Tap “Create API Key”, give it a name such as Atlas.', 'Copy the key right away. Groq shows it only once.'],
+    note: 'The free plan is rate-limited. Paid plans remove most limits.' },
+  openrouter: { name: 'OpenRouter', tag: 'Free + paid models', best: 'One key for hundreds of models, some free', url: 'https://openrouter.ai/settings/keys', open: 'Open OpenRouter keys page', fmt: 'Starts with sk-or-', model: 'openrouter/auto',
+    steps: ['Open OpenRouter and sign in.', 'Tap “Create Key”, name it Atlas and create it.', 'Copy the key. For free models, pick a model whose name ends in :free (see openrouter.ai/models). Paid models need credit added under Credits.'],
+    note: 'The model id is written like provider/model-name, for example openrouter/auto.' },
+  anthropic: { name: 'Anthropic (Claude)', tag: 'Paid', best: 'Claude models, pay-as-you-go', url: 'https://platform.claude.com/docs/en/get-api-key', open: 'Open Claude API key guide', fmt: 'Starts with sk-ant-', model: 'claude-sonnet-5-5',
+    steps: ['Open the guide (button below), sign in to the Claude Console and go to Settings → API keys.', 'Tap “Create key”, name it Atlas and create it.', 'Copy the key at once, it is shown only once. Add credit under Billing, because the API is billed separately from a Claude.ai subscription.'],
+    note: 'Without credit you will get a “credit balance too low” error.' },
+  openai: { name: 'OpenAI', tag: 'Paid', best: 'GPT models, pay-as-you-go', url: 'https://platform.openai.com/api-keys', open: 'Open OpenAI keys page', fmt: 'Starts with sk-', model: 'gpt-4o-mini',
+    steps: ['Open the OpenAI keys page and sign in.', 'Tap “Create new secret key”, name it Atlas and create it.', 'Copy the key at once, it is shown only once. Add prepaid credit under Billing, because a ChatGPT subscription does not include API use.'],
+    note: 'Set a monthly spending limit in Billing to stay safe.' },
+  apinex: { name: 'APInex', tag: 'Top-up needed', best: 'Reseller with free daily tokens after a top-up', url: 'https://apinex.bond', open: 'Open APInex', fmt: 'Starts with sk-apx-', model: 'free/deepseek-v4.1-flash',
+    steps: ['Open APInex and sign in with Google.', 'Go to Billing and top up at least $7. This unlocks the free daily tokens. Some models need a subscription instead.', 'Open API Keys, create a key and copy it.'],
+    note: 'APInex is a third-party reseller, so trust it accordingly. Model ids look like free/deepseek-v4.1-flash.' },
+  custom: { name: 'Other (OpenAI-compatible)', tag: 'Advanced', best: 'Any service that copies the OpenAI API', url: '', open: '', fmt: 'Depends on the service', model: '',
+    steps: ['Find the service’s “Base URL”. It must start with https:// and usually ends in /v1, for example https://api.mistral.ai/v1, https://api.together.xyz/v1 or https://api.deepseek.com.', 'Create an API key on that service and copy it.', 'Pick “OpenAI-compatible (custom URL)” as provider, paste the Base URL, the key, and the exact model id from the service’s model list.'],
+    note: 'Servers on your own computer (localhost, Ollama) cannot be reached, because requests go through this site’s server.' },
+};
+export function detectProvider(key) {
+  const k = String(key || '').trim();
+  if (/^sk-ant-/.test(k)) return 'anthropic'; if (/^sk-or-/.test(k)) return 'openrouter'; if (/^gsk_/.test(k)) return 'groq';
+  if (/^sk-apx-?/.test(k)) return 'apinex'; if (/^(AIza|AQ\.)/.test(k)) return 'gemini'; if (/^sk-/.test(k)) return 'openai'; return null;
+}
+function guideCard(p, opts = {}) {
+  const g = GUIDE[p]; if (!g) return null;
+  return el('div', { class: 'group guide' },
+    el('div', { class: 'rowi' }, el('span', { class: 'tx' }, g.name, el('small', { text: g.best })), el('span', { class: 'pill ' + (g.tag === 'Free tier' ? 'ok' : g.tag === 'Paid' ? 'warn' : ''), text: g.tag })),
+    el('ol', { class: 'steps' }, g.steps.map((s) => el('li', { text: s })),
+      el('li', { text: 'Come back to Atlas, paste the key into “API key”, tap Save, then tap “Test model”.' })),
+    el('div', { class: 'note', text: 'Key format: ' + g.fmt + (g.model ? ' · Suggested model: ' + g.model : '') }),
+    g.note ? el('div', { class: 'note', text: g.note }) : null,
+    el('div', { class: 'row' }, g.url ? el('a', { class: 'btn', href: g.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe', 'sm'), g.open) : null,
+      opts.use ? el('button', { class: 'btn sec', onclick: () => { st.setS({ provider: p, model: g.model || st.S().model }); location.hash = '#/settings/model'; } }, 'Use ' + g.name) : null));
+}
+
 const SUGGEST = { gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'], anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'], openai: ['gpt-4o-mini', 'gpt-4o'], openrouter: ['openrouter/auto'], groq: ['llama-3.3-70b-versatile'], apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'], custom: [] };
 function modelPage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' });
   const prov = el('select', {}, Object.entries(st.PROVIDERS).map(([k, v]) => el('option', { value: k, text: v[0], selected: k === s.provider })));
   const dl = el('datalist', { id: 'models' }); const model = el('input', { value: s.model, list: 'models', autocomplete: 'off', placeholder: 'Model id' });
   const base = el('input', { value: s.baseUrl, placeholder: 'https://example.com/v1', autocomplete: 'off' }); const baseF = field('Base URL (https)', base);
-  const key = el('input', { type: 'password', value: s.apiKey, autocomplete: 'off', placeholder: 'Stored only in this browser' });
-  const fillSug = () => { dl.replaceChildren(...(SUGGEST[prov.value] || []).map((m) => el('option', { value: m }))); baseF.hidden = prov.value !== 'custom'; };
+  const key = el('input', { type: 'password', value: s.apiKey, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste your API key here' });
+  const eye = el('button', { class: 'ic-btn', type: 'button', title: 'Show or hide key', 'aria-label': 'Show or hide key', onclick: () => { key.type = key.type === 'password' ? 'text' : 'password'; } }, icon('eye', 'sm'));
+  const keyF = el('label', { class: 'field keyrow' }, el('span', { text: 'API key' }), el('div', { class: 'keyline' }, key, eye));
+  const hint = el('div', { class: 'note hintline', role: 'status' }); const host = el('div');
+  const paintGuide = () => { host.replaceChildren(el('div', { class: 'group-title', text: 'How to get a ' + (GUIDE[prov.value]?.name || 'key') + ' API key' }), guideCard(prov.value)); };
+  const fillSug = () => { dl.replaceChildren(...(SUGGEST[prov.value] || []).map((m) => el('option', { value: m }))); baseF.hidden = prov.value !== 'custom'; paintGuide(); checkKey(); };
+  const checkKey = () => {
+    key.value = key.value.replace(/\s+/g, ''); hint.replaceChildren();
+    const d = detectProvider(key.value);
+    if (key.value && d && d !== prov.value) hint.append('This key looks like it is from ' + GUIDE[d].name + '. ', el('button', { class: 'linkbtn', type: 'button', onclick: () => { prov.value = d; model.value = st.PROVIDERS[d][1]; fillSug(); } }, 'Switch to ' + GUIDE[d].name));
+    else if (key.value && d) hint.append('Key format looks right for ' + GUIDE[d].name + '.');
+    else if (!key.value) hint.append('No key yet? Follow the steps below. It takes about 2 minutes.');
+  };
+  key.addEventListener('input', checkKey);
   prov.addEventListener('change', () => { model.value = st.PROVIDERS[prov.value][1]; fillSug(); });
   fillSug();
   const saveAll = () => st.setS({ provider: prov.value, model: model.value.trim(), baseUrl: base.value.trim(), apiKey: key.value.trim() });
-  const test = el('button', { class: 'btn sec', onclick: async () => { saveAll(); out.textContent = 'Testing…'; try { const r = await askModel([{ role: 'user', text: 'Reply with the single word: ready' }]); out.textContent = 'Works ✓  Model replied: ' + r.slice(0, 80); } catch (e) { out.textContent = 'Failed: ' + e.message; } }, text: 'Test model' });
-  return page('Model', '#/settings', group('Provider', field('Provider', prov), field('Model', model), dl, baseF, field('API key', key)),
-    note('Your key stays in this browser and is sent only with each request, through this site’s server, to the provider you choose.'),
-    el('div', { class: 'row', style: null }, el('button', { class: 'btn', onclick: () => { saveAll(); toast('Saved'); location.hash = '#/chat'; }, text: 'Save' }), test), out);
+  const test = el('button', { class: 'btn sec', onclick: async () => { saveAll(); out.textContent = 'Testing…'; try { const r = await askModel([{ role: 'user', text: 'Reply with the single word: ready' }]); out.textContent = 'Works ✓  The model replied: ' + r.slice(0, 80); } catch (e) { out.textContent = e.message; } }, text: 'Test model' });
+  return page('Model', '#/settings',
+    note('Atlas needs an AI key to chat. A key is like a password that lets this app use an AI service on your account. Pick a service, get a key (steps below) and paste it here.'),
+    group('Step 1 · Choose a service', field('Provider', prov), field('Model', model), dl, baseF),
+    group('Step 2 · Paste your key', keyF), hint,
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { saveAll(); toast('Saved'); location.hash = '#/chat'; }, text: 'Save' }), test), out,
+    host,
+    group('', link('help', 'All providers, tips and fixes', '', '#/keyhelp')),
+    note('Your key stays in this browser. It is sent only with each request, through this site’s server, to the service you chose. It is never saved on our server.'));
+}
+function keyHelpPage() {
+  const faq = (q, a) => el('details', { class: 'faq' }, el('summary', { text: q }), el('p', { text: a }));
+  return page('How to get an API key', '#/settings/model',
+    note('An API key lets Atlas talk to an AI service for you. You make one on the service’s website, copy it, and paste it in Settings → Model. Start with Google Gemini or Groq, both have a free tier.'),
+    Object.keys(GUIDE).map((p) => [el('div', { class: 'group-title', text: GUIDE[p].name }), guideCard(p, { use: true })]),
+    el('div', { class: 'group-title', text: 'Questions and fixes' }),
+    el('div', { class: 'group' },
+      faq('Is it safe to paste my key here?', 'The key is stored only in your browser. It travels to the AI service through this site’s server and is not saved or logged there. Use a key made just for Atlas, set a spending limit with paid services, and delete the key if you ever lose your device.'),
+      faq('“Invalid key”, 401 or 403 error', 'The key was rejected. Check that you copied all of it with no spaces, and that the Provider matches where you made the key. Make a new key if in doubt.'),
+      faq('“Payment”, 402 or “credit balance too low”', 'The account has no credit, or the model needs a paid plan. Add credit with the service, or switch to a free option such as Google Gemini or Groq.'),
+      faq('“Too many requests” or 429', 'You hit the service’s rate limit. Wait a minute and try again, or use a paid plan.'),
+      faq('“Model not found” or 404', 'The model name is wrong or not available to your key. Open the service’s model list and copy the exact id into the Model box.'),
+      faq('Which one should I choose?', 'Free and easy: Google Gemini or Groq. Best answers: Anthropic Claude or OpenAI (paid). Many models with one key: OpenRouter.'),
+      faq('Does Atlas see my chats?', 'Messages go to the AI service you picked. If you sign in with Google, your chats are synced to your private account so they follow you across devices. API keys never leave your browser.')));
 }
 function phonePage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' }); const list = el('pre', { class: 'note', style: null });
@@ -171,5 +245,6 @@ function accountPage() {
     group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Sign out?', 'Your chats stay on this device and stop syncing until you sign in again.', 'Sign out', false)) { await auth.signOut(); refresh(); } } }, el('span', { class: 'tx', text: 'Sign out' }))),
     note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'), legal());
 }
-const PAGES = { account: accountPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
+const PAGES = { account: accountPage, keyhelp: keyHelpPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
 export const renderPage = (name) => (PAGES[name] ? PAGES[name]() : null);
+

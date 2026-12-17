@@ -1,4 +1,4 @@
-const NS = 'http://www.w3.org/2000/svg';
+﻿const NS = 'http://www.w3.org/2000/svg';
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h10', plus: 'M12 5v14M5 12h14', send: 'M12 19V5M5 12l7-7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01',
   chevR: 'M9 6l6 6-6 6', chevL: 'M15 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
@@ -13,7 +13,7 @@ const PATHS = {
   key: 'M15 7a4 4 0 1 1-3.6 5.7L4 20v-3h3v-3h3l1.4-1.4', moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z', folder: 'M3 6h6l2 2h10v11H3z',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', download: 'M12 4v11M7 11l5 5 5-5M5 20h14', upload: 'M12 16V5M7 9l5-5 5 5M5 20h14',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', play: 'M7 4l13 8-13 8z', stop: 'M6 6h12v12H6z', book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
-  chat: 'M4 5h16v11H9l-5 4z', back: 'M19 12H5M11 6l-6 6 6 6',
+  chat: 'M4 5h16v11H9l-5 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4M12 16.5h.01', back: 'M19 12H5M11 6l-6 6 6 6',
 };
 export function icon(name, cls = '') {
   const s = document.createElementNS(NS, 'svg');
@@ -31,7 +31,7 @@ export function el(tag, props, ...kids) {
     else if (k === 'value') n.value = v;
     else n.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) { if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  for (const c of kids.flat(Infinity)) { if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c))); }
   return n;
 }
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 9));
@@ -84,3 +84,4 @@ export function md(src) {
   flush();
   return root;
 }
+

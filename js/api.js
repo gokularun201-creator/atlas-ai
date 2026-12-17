@@ -22,12 +22,22 @@ async function post(path, body, retried) {
   return j;
 }
 
+function explain(msg) {
+  const m = String(msg || '');
+  if (/\((401|403)\)|api key not valid|invalid api key|incorrect api key|unauthorized/i.test(m)) return m + '\n\nTip: the key was rejected. Check you copied all of it and picked the matching provider. Settings → Model → How to get an API key.';
+  if (/\(402\)|insufficient|credit balance|billing|payment/i.test(m)) return m + '\n\nTip: this account has no credit or the model needs a paid plan. Add credit, or try a free option such as Google Gemini or Groq.';
+  if (/\(429\)|rate limit|quota|too many requests/i.test(m)) return m + '\n\nTip: you hit the rate limit. Wait a minute and try again.';
+  if (/\(404\)|model.*not found|not found.*model/i.test(m)) return m + '\n\nTip: check the model name in Settings → Model.';
+  return m;
+}
 export async function askModel(history) {
   const s = S();
   if (!s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!s.model) throw new Error('No model set. Open Settings → Model.');
   const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.text }));
-  const j = await post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: systemPrompt(), messages });
+  let j;
+  try { j = await post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: systemPrompt(), messages }); }
+  catch (e) { throw new Error(explain(e.message)); }
   const chars = (t) => Math.ceil(String(t || '').length / 4);
   if (j.usage && (j.usage.in || j.usage.out)) addUsage(j.usage.in, j.usage.out, false);
   else addUsage(chars(systemPrompt()) + messages.reduce((n, m) => n + chars(m.content), 0), chars(j.reply), true);

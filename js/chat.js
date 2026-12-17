@@ -103,7 +103,9 @@ function paintMessages(col) {
   col.replaceChildren(); cards.clear();
   const c = st.current();
   if (!c || !c.messages.length) {
+    const needKey = !st.S().apiKey && !st.phoneReady();
     col.append(el('div', { class: 'empty' }, el('div', { class: 'logo big', text: 'A' }), el('h2', { text: 'What should Atlas do?' }),
+      needKey ? el('div', { class: 'card setup' }, el('div', { class: 'h' }, icon('key', 'sm'), el('span', { text: 'Add your AI key to start' })), el('div', { class: 'goal', text: 'Atlas needs an API key from an AI service. It takes about 2 minutes, and Google Gemini has a free tier.' }), el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { location.hash = '#/settings/model'; }, text: 'Set up my AI key' }), el('button', { class: 'btn sec', onclick: () => { location.hash = '#/keyhelp'; }, text: 'How to get a key' }))) : null,
       el('div', { class: 'ideas' }, IDEAS.map((t) => el('button', { class: 'idea', onclick: () => submit(t), text: t })))));
     return;
   }
