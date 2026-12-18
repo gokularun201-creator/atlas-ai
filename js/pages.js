@@ -1,4 +1,4 @@
-﻿import { el, icon, uid, dayKey } from './util.js';
+import { el, icon, uid, dayKey } from './util.js';
 import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, confirmDialog, promptDialog } from './ui.js';
@@ -124,7 +124,7 @@ function modelPage() {
     el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { saveAll(); toast('Saved'); location.hash = '#/chat'; }, text: 'Save' }), test), out,
     host,
     group('', link('help', 'All providers, tips and fixes', '', '#/keyhelp')),
-    note('Your key stays in this browser. It is sent only with each request, through this site’s server, to the service you chose. It is never saved on our server.'));
+    note('Your key stays in this browser. For the built-in services your messages go straight from your browser to the service you chose, without passing through this site’s server. Only a custom URL is forwarded through the server.'));
 }
 function keyHelpPage() {
   const faq = (q, a) => el('details', { class: 'faq' }, el('summary', { text: q }), el('p', { text: a }));
@@ -133,7 +133,7 @@ function keyHelpPage() {
     Object.keys(GUIDE).map((p) => [el('div', { class: 'group-title', text: GUIDE[p].name }), guideCard(p, { use: true })]),
     el('div', { class: 'group-title', text: 'Questions and fixes' }),
     el('div', { class: 'group' },
-      faq('Is it safe to paste my key here?', 'The key is stored only in your browser. It travels to the AI service through this site’s server and is not saved or logged there. Use a key made just for Atlas, set a spending limit with paid services, and delete the key if you ever lose your device.'),
+      faq('Is it safe to paste my key here?', 'The key is stored only in your browser. For Gemini, Claude, OpenAI, OpenRouter, Groq and APInex it is sent straight to that service, not through this site’s server. Use a key made just for Atlas, set a spending limit with paid services, and delete the key if you ever lose your device.'),
       faq('“Invalid key”, 401 or 403 error', 'The key was rejected. Check that you copied all of it with no spaces, and that the Provider matches where you made the key. Make a new key if in doubt.'),
       faq('“Payment”, 402 or “credit balance too low”', 'The account has no credit, or the model needs a paid plan. Add credit with the service, or switch to a free option such as Google Gemini or Groq.'),
       faq('“Too many requests” or 429', 'You hit the service’s rate limit. Wait a minute and try again, or use a paid plan.'),

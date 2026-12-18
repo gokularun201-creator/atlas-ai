@@ -1,6 +1,7 @@
 import { S, systemPrompt, addUsage, setS } from './store.js';
 import { promptDialog, choiceDialog } from './ui.js';
 import * as auth from './auth.js';
+import { askDirect, isDirect } from './llm.js';
 
 async function post(path, body, retried) {
   const headers = { 'Content-Type': 'application/json' };
@@ -35,9 +36,15 @@ export async function askModel(history) {
   if (!s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!s.model) throw new Error('No model set. Open Settings → Model.');
   const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.text }));
+  const sys = systemPrompt(); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
   let j;
-  try { j = await post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: systemPrompt(), messages }); }
-  catch (e) { throw new Error(explain(e.message)); }
+  try {
+    if (isDirect(s.provider)) {
+      // Built-in providers are called straight from the browser: no sign-in needed and the key never touches our server.
+      try { j = await askDirect({ provider: s.provider, model: s.model, apiKey: s.apiKey, system: sys, msgs: messages }); }
+      catch (e) { if (!e.network) throw e; j = await viaServer(); } // blocked by a network or extension: fall back to the server
+    } else j = await viaServer();
+  } catch (e) { throw new Error(explain(e.message)); }
   const chars = (t) => Math.ceil(String(t || '').length / 4);
   if (j.usage && (j.usage.in || j.usage.out)) addUsage(j.usage.in, j.usage.out, false);
   else addUsage(chars(systemPrompt()) + messages.reduce((n, m) => n + chars(m.content), 0), chars(j.reply), true);
