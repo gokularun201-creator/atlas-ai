@@ -98,6 +98,24 @@ async function webSearch(query) {
     } catch { /* ignore */ }
   }
 
+  if (!results.length) {
+    try {
+      const r3 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=5&format=json`, {
+        headers: { 'User-Agent': 'AtlasAgent/1.0 (+https://atlasai-agent.vercel.app)' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (r3.ok) {
+        const j3 = await r3.json();
+        for (const item of (j3.query?.search || []).slice(0, 5)) {
+          const title = String(item.title || '');
+          const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+          const snippet = stripHtml(item.snippet || '');
+          if (title) results.push({ title, url, snippet });
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
   return { query: q, results: results.slice(0, 6) };
 }
 
