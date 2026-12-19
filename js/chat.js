@@ -2,6 +2,7 @@ import { el, icon, md, groupLabel, $ } from './util.js';
 import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, menu, confirmDialog, promptDialog } from './ui.js';
+import { markdownToPdf, download, fileName, titleFrom, chatMarkdown, PDF_REQUEST_HINT } from './pdf.js';
 
 export const IDEAS = ['Navigate to the nearest coffee shop', 'Open the camera and take a photo', 'Text Mom: I’m home', 'Search today’s tech news',
   'Turn on dark mode', 'Play some relaxing music', 'What do my latest emails say?', 'Find my most recent screenshot'];
@@ -39,14 +40,21 @@ export function renderDrawer(root, closeDrawer) {
     list,
     el('div', { class: 'd-foot' },
       el('button', { class: 'd-row', onclick: () => { showArchived = !showArchived; paint(); } }, icon('archive', 'sm'), el('span', { class: 't', text: showArchived ? 'Back to recent' : 'Archived' })),
+      el('button', { class: 'd-row', onclick: go('#/pdf') }, icon('download', 'sm'), el('span', { class: 't', text: 'PDF maker' })),
       el('button', { class: 'd-row', onclick: go('#/plans') }, icon('clock', 'sm'), el('span', { class: 't', text: 'Scheduled tasks' })),
       el('button', { class: 'd-row', onclick: go('#/phone') }, icon('phone', 'sm'), el('span', { class: 't', text: 'Phone control' })),
       el('button', { class: 'd-row', onclick: go('#/memory') }, icon('bulb', 'sm'), el('span', { class: 't', text: 'Memory & skills' })),
       el('button', { class: 'd-row', onclick: go('#/settings') }, icon('sliders', 'sm'), el('span', { class: 't', text: 'Settings' }))));
   paint(); return paint;
 }
+export async function exportPdf(markdown, title) {
+  toast('Creating PDF…');
+  try { const r = await markdownToPdf(markdown, { title }); download(r.blob, fileName(r.title)); toast(`PDF ready · ${r.pages} page${r.pages > 1 ? 's' : ''}`); }
+  catch (e) { toast('Could not create the PDF: ' + e.message); }
+}
 function chatMenu(c) {
   menu(c.title, [
+    { label: 'Export chat as PDF', icon: 'download', onClick: () => exportPdf(chatMarkdown(c), c.title) },
     { label: 'Rename', icon: 'edit', onClick: async () => { const t = await promptDialog('Rename chat', '', c.title); if (t) { c.title = t; st.save(); document.dispatchEvent(new Event('atlas:chat')); } } },
     { label: c.pinned ? 'Unpin' : 'Pin', icon: 'pin', onClick: () => { c.pinned = !c.pinned; st.save(); document.dispatchEvent(new Event('atlas:chat')); } },
     { label: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => { c.archived = !c.archived; st.save(); document.dispatchEvent(new Event('atlas:chat')); } },
@@ -70,15 +78,22 @@ export function renderChat(root, openDrawer) {
     st.setS({ mode: next }); paintMode(); toast(next === 'phone' ? 'Messages run as tasks on your phone' : 'Messages go to the AI model');
   });
   const paintSend = () => { send.disabled = busy || !ta.value.trim(); };
-  ta.addEventListener('input', () => { draft = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; paintSend(); });
+  ta.addEventListener('input', () => {
+    draft = ta.value;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 180) + 'px';
+    ta.style.overflowY = ta.scrollHeight > 180 ? 'auto' : 'hidden';
+    paintSend();
+  });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } });
-  const doSend = () => { const t = ta.value.trim(); if (!t || busy) return; ta.value = ''; draft = ''; ta.style.height = 'auto'; paintSend(); submit(t); };
+  const doSend = () => { const t = ta.value.trim(); if (!t || busy) return; ta.value = ''; draft = ''; ta.style.height = 'auto'; ta.style.overflowY = 'hidden'; paintSend(); submit(t); };
   send.addEventListener('click', doSend);
 
   const plus = el('button', { class: 'ic-btn', title: 'More', 'aria-label': 'More', onclick: () => menu('', [
     { label: 'Change model', icon: 'cpu', onClick: () => { location.hash = '#/settings/model'; } },
     { label: 'Saved tasks', icon: 'bolt', onClick: () => savedPicker(ta, paintSend) },
-    { label: 'Paste from clipboard', icon: 'copy', onClick: async () => { try { ta.value += await navigator.clipboard.readText(); ta.dispatchEvent(new Event('input')); } catch (e) { toast('Clipboard not available'); } } },
+    { label: 'Make a PDF', icon: 'download', onClick: () => { location.hash = '#/pdf'; } },
+    { label: 'Paste from clipboard', icon: 'copy', onClick: async () => { try { const clip = await navigator.clipboard.readText(); if (clip) { const sep = ta.value && !/\s$/.test(ta.value) && !/^\s/.test(clip) ? ' ' : ''; ta.value += sep + clip; ta.dispatchEvent(new Event('input')); ta.focus(); } } catch (e) { toast('Clipboard not available'); } } },
     { label: 'Memory & skills', icon: 'bulb', onClick: () => { location.hash = '#/memory'; } },
   ]) }, icon('plus'));
 
@@ -118,10 +133,14 @@ function renderMsg(m, isLast) {
   if (m.role === 'error') return el('div', { class: 'msg' }, el('div', { class: 'err', text: m.text }));
   if (m.role === 'task') return taskCard(m);
   const acts = el('div', { class: 'acts' },
+    el('button', { title: 'Download as PDF', onclick: () => exportPdf(m.text, titleFrom(m.text)) }, icon('download', 'sm')),
     el('button', { title: 'Copy', onclick: () => { navigator.clipboard?.writeText(m.text).then(() => toast('Copied'), () => toast('Copy failed')); } }, icon('copy', 'sm')),
     isLast ? el('button', { title: 'Regenerate', onclick: () => regenerate(m) }, icon('refresh', 'sm')) : null,
     el('button', { title: 'Run this on my phone', onclick: () => { if (!st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; } runTask(st.current(), m.text.slice(0, 1500)); } }, icon('phone', 'sm')));
-  return el('div', { class: 'msg' }, md(m.text), acts);
+  const mt = titleFrom(m.text);
+  const file = m.pdf ? el('div', { class: 'card filecard' }, el('div', { class: 'h' }, icon('book', 'sm'), el('span', { text: mt + '.pdf' })), el('div', { class: 'goal', text: 'PDF document ready' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => exportPdf(m.text, mt) }, icon('download', 'sm'), 'Download PDF'))) : null;
+  return el('div', { class: 'msg' }, md(m.text), file, acts);
 }
 
 // ================= sending =================
@@ -136,7 +155,8 @@ export async function submit(text) {
 }
 async function ask(c) {
   busy = true; rerender(); document.dispatchEvent(new Event('atlas:busy'));
-  try { const reply = await askModel(c.messages); st.addMsg(c, { role: 'assistant', text: reply }); }
+  const lastUser = [...c.messages].reverse().find((x) => x.role === 'user'); const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
+  try { const reply = await askModel(c.messages, wantsPdf ? PDF_REQUEST_HINT : ''); st.addMsg(c, { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) }); }
   catch (e) { st.addMsg(c, { role: 'error', text: e.message }); }
   busy = false; if (st.current()?.id === c.id) rerender(); document.dispatchEvent(new Event('atlas:busy'));
 }

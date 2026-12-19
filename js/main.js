@@ -19,18 +19,38 @@ const paintDrawer = renderDrawer(drawer, closeDrawer);
 st.subscribe(paintDrawer);
 
 let pageEl = null;
+const navStack = [];
+export function goBack(fallback = '#/chat') {
+  if (navStack.length > 1) {
+    navStack.pop();
+    location.hash = '#/' + navStack[navStack.length - 1];
+    return;
+  }
+  location.hash = fallback;
+}
 function route() {
   const keep = pageEl ? pageEl.querySelector('.body')?.scrollTop : 0;
   const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
   if (pageEl) { pageEl.remove(); pageEl = null; }
   if (!st.S().onboarded && h === 'chat') { location.hash = '#/welcome'; return; }
-  if (h === 'chat') { renderChat(main, openDrawer); return; }
-  const p = renderPage(h);
+  if (h === 'chat') {
+    navStack.length = 0; navStack.push('chat');
+    renderChat(main, openDrawer); return;
+  }
+  if (navStack[navStack.length - 1] !== h) {
+    if (navStack.length >= 2 && navStack[navStack.length - 2] === h) navStack.pop();
+    else navStack.push(h);
+  }
+  const p = renderPage(h, openDrawer);
   if (!p) { location.hash = '#/chat'; return; }
   pageEl = p; app.append(p); if (keep) { const b = p.querySelector('.body'); if (b) b.scrollTop = keep; }
 }
 window.addEventListener('hashchange', route);
 document.addEventListener('atlas:refresh', route);
+document.addEventListener('atlas:back', (e) => goBack(e.detail));
+window.matchMedia('(min-width: 900px)').addEventListener('change', (e) => {
+  if (e.matches) closeDrawer();
+});
 document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/?/, '') || 'chat') === 'chat') renderChat(main, openDrawer); });
 (async () => {
   try { await auth.handleCallback(); } catch (e) { toast(e.message); }

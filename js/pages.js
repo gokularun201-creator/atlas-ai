@@ -1,4 +1,5 @@
-import { el, icon, uid, dayKey } from './util.js';
+import { el, icon, uid, dayKey, md } from './util.js';
+import { markdownToPdf, download, fileName, titleFrom, PDF_REQUEST_HINT } from './pdf.js';
 import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, confirmDialog, promptDialog } from './ui.js';
@@ -23,15 +24,17 @@ const note = (t) => el('div', { class: 'note', text: t });
 const toggle = (label, sub, on, onChange) => { const cb = el('input', { type: 'checkbox', 'aria-label': label }); cb.checked = !!on; cb.addEventListener('change', () => onChange(cb.checked));
   return el('div', { class: 'rowi' }, el('span', { class: 'tx' }, label, sub ? el('small', { text: sub }) : null), el('label', { class: 'switch' }, cb, el('i'))); };
 function page(title, back, ...content) {
-  return el('div', { class: 'page' }, el('div', { class: 'topbar' }, el('button', { class: 'ic-btn', 'aria-label': 'Back', onclick: () => { location.hash = back; } }, icon('back')), el('div', { class: 'title', text: title }), el('span', { class: 'ic-btn' })),
+  return el('div', { class: 'page' }, el('div', { class: 'topbar' }, el('button', { class: 'ic-btn', 'aria-label': 'Back', onclick: () => { document.dispatchEvent(new CustomEvent('atlas:back', { detail: back })); } }, icon('back')), el('div', { class: 'title', text: title }), el('span', { class: 'ic-btn' })),
     el('div', { class: 'body' }, el('div', { class: 'inner' }, content.flat())));
 }
 const seg = (opts, cur, onPick) => el('div', { class: 'seg' }, opts.map(([v, l]) => el('button', { class: v === cur ? 'on' : '', onclick: () => onPick(v), text: l })));
 
 // ---------- pages ----------
-function welcome() {
+function welcome(openDrawer) {
   const feat = (ic, t, b) => el('div', { class: 'rowi' }, el('span', { class: 'lead' }, icon(ic)), el('span', { class: 'tx' }, t, el('small', { text: b })));
-  return el('div', { class: 'page' }, el('div', { class: 'body' }, el('div', { class: 'inner' },
+  return el('div', { class: 'page' },
+    el('div', { class: 'topbar only-narrow' }, el('button', { class: 'ic-btn', title: 'Chats', 'aria-label': 'Chats', onclick: () => openDrawer && openDrawer() }, icon('menu')), el('div', { class: 'title', text: 'Atlas' }), el('span', { class: 'ic-btn' })),
+    el('div', { class: 'body' }, el('div', { class: 'inner' },
     el('div', { class: 'hero' }, el('div', { class: 'logo big', text: 'A' }), el('h1', { text: 'Hi, I’m Atlas' }), el('p', { text: 'Your personal assistant on your phone.\nTell me what to do and I’ll get it done in the background.' })),
     el('div', { class: 'group' }, feat('phone', 'Use apps', 'Taps, types and scrolls on a background screen, leaving yours free'), feat('globe', 'Browse the web', 'Read pages, compare prices and look things up'),
       feat('folder', 'Work with files', 'Spreadsheets, PDFs and data, computed and organized'), feat('clock', 'Do it on schedule', 'Daily, weekly, or at a time you choose')),
@@ -63,7 +66,7 @@ export const GUIDE = {
   openrouter: { name: 'OpenRouter', tag: 'Free + paid models', best: 'One key for hundreds of models, some free', url: 'https://openrouter.ai/settings/keys', open: 'Open OpenRouter keys page', fmt: 'Starts with sk-or-', model: 'openrouter/auto',
     steps: ['Open OpenRouter and sign in.', 'Tap “Create Key”, name it Atlas and create it.', 'Copy the key. For free models, pick a model whose name ends in :free (see openrouter.ai/models). Paid models need credit added under Credits.'],
     note: 'The model id is written like provider/model-name, for example openrouter/auto.' },
-  anthropic: { name: 'Anthropic (Claude)', tag: 'Paid', best: 'Claude models, pay-as-you-go', url: 'https://platform.claude.com/docs/en/get-api-key', open: 'Open Claude API key guide', fmt: 'Starts with sk-ant-', model: 'claude-sonnet-5-5',
+  anthropic: { name: 'Anthropic (Claude)', tag: 'Paid', best: 'Claude models, pay-as-you-go', url: 'https://platform.claude.com/docs/en/get-api-key', open: 'Open Claude API key guide', fmt: 'Starts with sk-ant-', model: 'claude-sonnet-4-5',
     steps: ['Open the guide (button below), sign in to the Claude Console and go to Settings → API keys.', 'Tap “Create key”, name it Atlas and create it.', 'Copy the key at once, it is shown only once. Add credit under Billing, because the API is billed separately from a Claude.ai subscription.'],
     note: 'Without credit you will get a “credit balance too low” error.' },
   openai: { name: 'OpenAI', tag: 'Paid', best: 'GPT models, pay-as-you-go', url: 'https://platform.openai.com/api-keys', open: 'Open OpenAI keys page', fmt: 'Starts with sk-', model: 'gpt-4o-mini',
@@ -93,7 +96,7 @@ function guideCard(p, opts = {}) {
       opts.use ? el('button', { class: 'btn sec', onclick: () => { st.setS({ provider: p, model: g.model || st.S().model }); location.hash = '#/settings/model'; } }, 'Use ' + g.name) : null));
 }
 
-const SUGGEST = { gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'], anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'], openai: ['gpt-4o-mini', 'gpt-4o'], openrouter: ['openrouter/auto'], groq: ['llama-3.3-70b-versatile'], apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'], custom: [] };
+const SUGGEST = { gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'], anthropic: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'], openai: ['gpt-4o-mini', 'gpt-4o'], openrouter: ['openrouter/auto'], groq: ['llama-3.3-70b-versatile'], apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'], custom: [] };
 function modelPage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' });
   const prov = el('select', {}, Object.entries(st.PROVIDERS).map(([k, v]) => el('option', { value: k, text: v[0], selected: k === s.provider })));
@@ -121,7 +124,11 @@ function modelPage() {
     note('Atlas needs an AI key to chat. A key is like a password that lets this app use an AI service on your account. Pick a service, get a key (steps below) and paste it here.'),
     group('Step 1 · Choose a service', field('Provider', prov), field('Model', model), dl, baseF),
     group('Step 2 · Paste your key', keyF), hint,
-    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { saveAll(); toast('Saved'); location.hash = '#/chat'; }, text: 'Save' }), test), out,
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => {
+      if (!key.value.trim()) { out.textContent = 'Please paste an API key first.'; toast('Enter an API key first'); key.focus(); return; }
+      if (prov.value === 'custom' && !base.value.trim()) { out.textContent = 'Please enter a Base URL for custom provider.'; toast('Enter a Base URL'); base.focus(); return; }
+      saveAll(); toast('Saved'); location.hash = '#/chat';
+    }, text: 'Save' }), test), out,
     host,
     group('', link('help', 'All providers, tips and fixes', '', '#/keyhelp')),
     note('Your key stays in this browser. For the built-in services your messages go straight from your browser to the service you chose, without passing through this site’s server. Only a custom URL is forwarded through the server.'));
@@ -182,9 +189,13 @@ function taskForm(t) {
     const title = el('input', { value: t?.title || '', placeholder: 'e.g. Morning headlines' }); const goal = el('textarea', { rows: 3, value: t?.goal || '', placeholder: 'What should Atlas do?' });
     const time = el('input', { type: 'time', value: t?.time || '' }); const days = (t?.days) || [0, 1, 2, 3, 4, 5, 6];
     const dayBtns = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => { const b = el('button', { class: 'idea', type: 'button', text: l, 'aria-pressed': String(days.includes(i)) }); b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.className = on ? 'idea mode phone' : 'idea'; }); b.className = days.includes(i) ? 'idea mode phone' : 'idea'; return b; });
-    const d = el('dialog', {}, el('div', { class: 'dlg-h', text: t ? 'Edit task' : 'New task' }), el('div', { class: 'dlg-b' }, field('Title', title), field('Goal', goal), field('Run at (optional)', time), el('div', { class: 'row', style: null }, dayBtns),
+    const err = el('div', { class: 'note', style: 'color:var(--bad);padding:4px 0 0', hidden: true });
+    const d = el('dialog', {}, el('div', { class: 'dlg-h', text: t ? 'Edit task' : 'New task' }), el('div', { class: 'dlg-b' }, field('Title', title), field('Goal', goal), field('Run at (optional)', time), el('div', { class: 'row', style: null }, dayBtns), err,
       el('div', { class: 'note', text: 'Scheduled tasks run on your phone while Atlas is open in a browser tab.' })),
-      el('div', { class: 'dlg-f' }, el('button', { class: 'btn sec', onclick: () => d.close('cancel'), text: 'Cancel' }), el('button', { class: 'btn', onclick: () => d.close('ok'), text: 'Save' })));
+      el('div', { class: 'dlg-f' }, el('button', { class: 'btn sec', onclick: () => d.close('cancel'), text: 'Cancel' }), el('button', { class: 'btn', onclick: () => {
+        if (!goal.value.trim()) { err.textContent = 'Please enter a goal for this task.'; err.hidden = false; goal.focus(); return; }
+        d.close('ok');
+      }, text: 'Save' })));
     d.addEventListener('close', () => { d.remove(); if (d.returnValue !== 'ok' || !goal.value.trim()) return res(null);
       res({ id: t?.id || uid(), title: title.value.trim() || goal.value.trim().slice(0, 30), goal: goal.value.trim(), time: time.value, days: dayBtns.map((b, i) => (b.getAttribute('aria-pressed') === 'true' ? i : -1)).filter((i) => i >= 0), last: t?.last || '' }); });
     document.body.append(d); d.showModal();
@@ -214,7 +225,7 @@ function backupPage() {
   return page('Backup & data', '#/settings', group('', el('button', { class: 'rowi', onclick: dl }, el('span', { class: 'lead' }, icon('download')), el('span', { class: 'tx' }, 'Export backup', el('small', { text: 'Chats, memories, tasks and settings. API key and token are not included.' }))),
     el('button', { class: 'rowi', onclick: () => file.click() }, el('span', { class: 'lead' }, icon('upload')), el('span', { class: 'tx', text: 'Import backup' })), file),
     group('Auto-archive chats', seg([[0, 'Off'], [7, '7 days'], [30, '30 days'], [90, '90 days']], st.S().autoArchiveDays, (v) => { st.setS({ autoArchiveDays: v }); refresh(); })),
-    group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Delete all data?', 'Chats, memories, tasks, keys and settings in this browser will be removed.', 'Delete everything')) { st.wipe(); applyTheme(); location.hash = '#/welcome'; } } }, el('span', { class: 'tx', text: 'Delete all data' }))));
+    group('', el('button', { class: 'rowi bad', onclick: async () => { if (await confirmDialog('Delete all data?', 'Chats, memories, tasks, keys and settings in this browser will be removed.', 'Delete everything')) { st.wipe(); applyTheme(); location.hash = '#/welcome'; } } }, el('span', { class: 'tx', text: 'Delete all data' }))));
 }
 function advancedPage() {
   const s = st.S(); const code = el('input', { type: 'password', value: s.accessCode, autocomplete: 'off', placeholder: 'Only if the server requires one' });
@@ -245,6 +256,31 @@ function accountPage() {
     group('', el('button', { class: 'rowi', onclick: async () => { if (await confirmDialog('Sign out?', 'Your chats stay on this device and stop syncing until you sign in again.', 'Sign out', false)) { await auth.signOut(); refresh(); } } }, el('span', { class: 'tx', text: 'Sign out' }))),
     note('Only chats, memory, saved tasks and preferences are synced. API keys and phone tokens stay in this browser.'), legal());
 }
-const PAGES = { account: accountPage, keyhelp: keyHelpPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
-export const renderPage = (name) => (PAGES[name] ? PAGES[name]() : null);
+let pdfDraft = { title: '', text: '' };
+function pdfPage() {
+  const title = el('input', { placeholder: 'Document title (optional)', value: pdfDraft.title, autocomplete: 'off' });
+  const ta = el('textarea', { rows: 12, spellcheck: 'false', placeholder: '# My document\n\nWrite or paste text here. Markdown works: # headings, - lists, **bold**, tables and code blocks.' }); ta.value = pdfDraft.text;
+  const prev = el('div', { class: 'pdfprev' }); const out = el('div', { class: 'note', role: 'status' });
+  const paint = () => { pdfDraft = { title: title.value, text: ta.value }; prev.replaceChildren(ta.value.trim() ? md(ta.value) : el('div', { class: 'empty-note', text: 'Your preview appears here' })); };
+  ta.addEventListener('input', paint); title.addEventListener('input', paint); paint();
+  const make = el('button', { class: 'btn', onclick: async () => {
+    if (!ta.value.trim()) { out.textContent = 'Write something first, or ask the AI above.'; return; }
+    out.textContent = 'Creating PDF…';
+    try { const r = await markdownToPdf(ta.value, { title: title.value.trim() || titleFrom(ta.value) }); download(r.blob, fileName(r.title)); out.textContent = `Done. ${r.pages} page${r.pages > 1 ? 's' : ''}, saved as ${fileName(r.title)}`; } catch (e) { out.textContent = 'Could not create the PDF: ' + e.message; }
+  } }, icon('download', 'sm'), 'Download PDF');
+  const ai = el('input', { placeholder: 'e.g. A one-page study plan for CEH exam', autocomplete: 'off' });
+  const aiBtn = el('button', { class: 'btn sec', onclick: async () => {
+    if (!ai.value.trim()) return; if (!st.S().apiKey) { toast('Add your AI key first'); location.hash = '#/settings/model'; return; }
+    aiBtn.disabled = true; out.textContent = 'Writing…';
+    try { const r = await askModel([{ role: 'user', text: ai.value.trim() }], PDF_REQUEST_HINT); ta.value = r; paint(); out.textContent = 'Draft ready. Edit it if you like, then tap Download PDF.'; } catch (e) { out.textContent = e.message; }
+    aiBtn.disabled = false;
+  } }, 'Write with AI');
+  return page('PDF maker', '#/chat',
+    note('Write or paste your text, or let the AI draft it, then download it as a PDF. It is made right here in your browser.'),
+    group('Ask the AI to write it', field('What should the document be about?', ai)), el('div', { class: 'row' }, aiBtn),
+    group('Your document', field('Title', title), field('Content (Markdown)', ta)), el('div', { class: 'row' }, make), out,
+    el('div', { class: 'group-title', text: 'Preview' }), el('div', { class: 'group pdfprevwrap' }, prev));
+}
+const PAGES = { pdf: pdfPage, account: accountPage, keyhelp: keyHelpPage, welcome, settings, 'settings/model': modelPage, phone: phonePage, persona: personaPage, appearance: appearancePage, memory: memoryPage, plans: plansPage, usage: usagePage, backup: backupPage, advanced: advancedPage, about: aboutPage };
+export const renderPage = (name, openDrawer) => (PAGES[name] ? PAGES[name](openDrawer) : null);
 

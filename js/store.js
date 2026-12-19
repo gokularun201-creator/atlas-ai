@@ -13,7 +13,7 @@ export const PERSONAS = {
   custom: ['Custom', ''],
 };
 export const PROVIDERS = {
-  gemini: ['Google Gemini', 'gemini-2.5-flash'], anthropic: ['Anthropic', 'claude-sonnet-5-5'], openai: ['OpenAI', 'gpt-4o-mini'],
+  gemini: ['Google Gemini', 'gemini-2.5-flash'], anthropic: ['Anthropic', 'claude-sonnet-4-5'], openai: ['OpenAI', 'gpt-4o-mini'],
   openrouter: ['OpenRouter', 'openrouter/auto'], groq: ['Groq', 'llama-3.3-70b-versatile'], apinex: ['APInex', 'free/deepseek-v4.1-flash'],
   custom: ['OpenAI-compatible (custom URL)', ''],
 };
@@ -93,6 +93,7 @@ export function systemPrompt() {
   const s = data.settings;
   const base = s.persona === 'custom' ? (s.personaText || PERSONAS.default[1]) : (PERSONAS[s.persona] || PERSONAS.default)[1];
   const mem = data.memory.map((m) => '- ' + m.text).join('\n');
-  return mem ? base + '\n\nThings to remember about the user:\n' + mem : base;
+  const note = '\n\nYou run inside the Atlas web app. It can turn any of your answers into a downloadable PDF with one tap (the PDF button under each answer) and it has a PDF maker page. If the user asks for a PDF, write the full content in Markdown (start with a # title) and never say you cannot create PDFs.';
+  return (mem ? base + '\n\nThings to remember about the user:\n' + mem : base) + note;
 }
 export const phoneReady = () => !!(data.settings.endpoint && data.settings.token);
