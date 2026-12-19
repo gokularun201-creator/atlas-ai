@@ -189,7 +189,7 @@ function taskForm(t) {
     const title = el('input', { value: t?.title || '', placeholder: 'e.g. Morning headlines' }); const goal = el('textarea', { rows: 3, value: t?.goal || '', placeholder: 'What should Atlas do?' });
     const time = el('input', { type: 'time', value: t?.time || '' }); const days = (t?.days) || [0, 1, 2, 3, 4, 5, 6];
     const dayBtns = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => { const b = el('button', { class: 'idea', type: 'button', text: l, 'aria-pressed': String(days.includes(i)) }); b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.className = on ? 'idea mode phone' : 'idea'; }); b.className = days.includes(i) ? 'idea mode phone' : 'idea'; return b; });
-    const err = el('div', { class: 'note', style: 'color:var(--bad);padding:4px 0 0', hidden: true });
+    const err = el('div', { class: 'note errline', hidden: true });
     const d = el('dialog', {}, el('div', { class: 'dlg-h', text: t ? 'Edit task' : 'New task' }), el('div', { class: 'dlg-b' }, field('Title', title), field('Goal', goal), field('Run at (optional)', time), el('div', { class: 'row', style: null }, dayBtns), err,
       el('div', { class: 'note', text: 'Scheduled tasks run on your phone while Atlas is open in a browser tab.' })),
       el('div', { class: 'dlg-f' }, el('button', { class: 'btn sec', onclick: () => d.close('cancel'), text: 'Cancel' }), el('button', { class: 'btn', onclick: () => {
