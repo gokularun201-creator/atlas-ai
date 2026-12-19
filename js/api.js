@@ -31,12 +31,12 @@ function explain(msg) {
   if (/\(404\)|model.*not found|not found.*model/i.test(m)) return m + '\n\nTip: check the model name in Settings → Model.';
   return m;
 }
-export async function askModel(history) {
+export async function askModel(history, extra = '') {
   const s = S();
   if (!s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!s.model) throw new Error('No model set. Open Settings → Model.');
   const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.text }));
-  const sys = systemPrompt(); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
+  const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
   let j;
   try {
     if (isDirect(s.provider)) {

@@ -2,7 +2,7 @@ import { uid, dayKey } from './util.js';
 
 const KEY = 'atlas.web.v2';
 const DEFAULTS = {
-  onboarded: false, provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', baseUrl: '', theme: 'system', accent: 'Blue',
+  onboarded: false, provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', baseUrl: '', keys: {}, models: {}, theme: 'system', accent: 'Blue',
   persona: 'default', personaText: '', endpoint: '', token: '', accessCode: '', mode: 'auto', autoArchiveDays: 0, keepRunDetails: true,
 };
 export const PERSONAS = {
@@ -14,8 +14,17 @@ export const PERSONAS = {
 };
 export const PROVIDERS = {
   gemini: ['Google Gemini', 'gemini-2.5-flash'], anthropic: ['Anthropic', 'claude-sonnet-4-5'], openai: ['OpenAI', 'gpt-4o-mini'],
-  openrouter: ['OpenRouter', 'openrouter/auto'], groq: ['Groq', 'llama-3.3-70b-versatile'], apinex: ['APInex', 'free/deepseek-v4.1-flash'],
+  openrouter: ['OpenRouter', 'openrouter/free'], groq: ['Groq', 'llama-3.3-70b-versatile'], apinex: ['APInex', 'free/deepseek-v4.1-flash'],
   custom: ['OpenAI-compatible (custom URL)', ''],
+};
+export const SUGGEST = {
+  gemini: ['gemini-2.5-flash', 'gemini-3.8-flash'],
+  anthropic: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'],
+  openai: ['gpt-4o-mini', 'gpt-4o'],
+  openrouter: ['openrouter/free', 'openrouter/auto'],
+  groq: ['llama-3.3-70b-versatile'],
+  apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'],
+  custom: [],
 };
 
 let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 };
@@ -28,10 +37,15 @@ function clean(set) {
   if (!(set.persona in PERSONAS)) set.persona = DEFAULTS.persona;
   if (![0, 7, 30, 90].includes(set.autoArchiveDays)) set.autoArchiveDays = 0;
   for (const k of ['model', 'apiKey', 'baseUrl', 'personaText', 'endpoint', 'token', 'accessCode']) if (typeof set[k] !== 'string') set[k] = '';
+  if (!set.keys || typeof set.keys !== 'object' || Array.isArray(set.keys)) set.keys = {};
+  if (!set.models || typeof set.models !== 'object' || Array.isArray(set.models)) set.models = {};
+  if (set.apiKey && !set.keys[set.provider]) set.keys[set.provider] = set.apiKey;
+  if (set.model && !set.models[set.provider]) set.models[set.provider] = set.model;
   return set;
 }
 export function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); data = { ...data, ...d, settings: clean({ ...DEFAULTS, ...(d.settings || {}) }) }; } } catch (e) { /* empty or blocked */ }
+  data.current = null;
   prune();
 }
 function persist() {
@@ -54,12 +68,18 @@ export const dirty = () => data.modified > (data.syncedAt || 0);
 export function markSynced() { data.syncedAt = data.modified; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
 export const tomb = (id) => { data.deleted[id] = Date.now(); };
 export const S = () => data.settings;
-export const setS = (patch) => { Object.assign(data.settings, patch); save(); };
+export const setS = (patch) => {
+  Object.assign(data.settings, patch);
+  const p = data.settings.provider;
+  if ('apiKey' in patch && p) data.settings.keys = { ...data.settings.keys, [p]: data.settings.apiKey };
+  if ('model' in patch && p && data.settings.model) data.settings.models = { ...data.settings.models, [p]: data.settings.model };
+  save();
+};
 export const chats = () => data.chats;
 export const memory = () => data.memory;
 export const saved = () => data.saved;
 export const usage = () => data.usage;
-export const exportAll = () => JSON.stringify({ app: 'atlas-web', version: 2, exportedAt: new Date().toISOString(), ...data, settings: { ...data.settings, apiKey: '', token: '', accessCode: '' } }, null, 2);
+export const exportAll = () => JSON.stringify({ app: 'atlas-web', version: 2, exportedAt: new Date().toISOString(), ...data, settings: { ...data.settings, apiKey: '', keys: {}, token: '', accessCode: '' } }, null, 2);
 export function importAll(text) {
   const d = JSON.parse(text);
   if (d.app !== 'atlas-web') throw new Error('This is not an Atlas export file.');

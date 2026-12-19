@@ -124,8 +124,21 @@ export function renderChat(root, openDrawer) {
   };
   send.addEventListener('click', doSend);
 
+  const fileIn = el('input', { type: 'file', accept: '.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.log', hidden: true });
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files[0]; fileIn.value = ''; if (!f) return;
+    if (f.size > 200000) { toast('File too large (max 200 KB)'); return; }
+    try {
+      const txt = (await f.text()).slice(0, 30000);
+      const block = `[Attached file: ${f.name}]\n\`\`\`\n${txt}\n\`\`\`\n`;
+      ta.value = ta.value ? ta.value.trimEnd() + '\n\n' + block : block;
+      ta.dispatchEvent(new Event('input')); ta.focus();
+      toast(`Attached ${f.name}`);
+    } catch { toast('Could not read file'); }
+  });
   const plus = el('button', { class: 'ic-btn', title: 'More', 'aria-label': 'More', onclick: () => menu('', [
-    { label: 'Change model', icon: 'cpu', onClick: () => { location.hash = '#/settings/model'; } },
+    { label: 'Switch model', icon: 'cpu', onClick: () => quickModelMenu(modelChip) },
+    { label: 'Attach file', icon: 'upload', onClick: () => fileIn.click() },
     { label: 'Saved tasks', icon: 'bolt', onClick: () => savedPicker(ta, paintSend) },
     { label: 'Make a PDF', icon: 'download', onClick: () => { location.hash = '#/pdf'; } },
     { label: 'Paste from clipboard', icon: 'copy', onClick: async () => { try { const clip = await navigator.clipboard.readText(); if (clip) { const sep = ta.value && !/\s$/.test(ta.value) && !/^\s/.test(clip) ? ' ' : ''; ta.value += sep + clip; ta.dispatchEvent(new Event('input')); ta.focus(); } } catch (e) { toast('Clipboard not available'); } } },
@@ -133,17 +146,41 @@ export function renderChat(root, openDrawer) {
   ]) }, icon('plus'));
 
   const s = st.S();
-  const modelChip = el('button', { class: 'chip only-wide', title: 'Change model', onclick: () => { location.hash = '#/settings/model'; } }, icon('cpu', 'sm'), el('span', { text: s.model || 'Set model' }));
+  const modelChip = el('button', { class: 'chip', title: 'Switch model', onclick: () => quickModelMenu(modelChip) }, icon('cpu', 'sm'), el('span', { text: s.model || 'Set model' }));
   const phoneChip = el('button', { class: 'chip', title: 'Phone control', onclick: () => { location.hash = '#/phone'; } }, el('i', { class: 'dot ' + (st.phoneReady() ? 'ok' : '') }), el('span', { text: st.phoneReady() ? 'Phone' : 'No phone' }));
   const top = el('div', { class: 'topbar' },
     el('button', { class: 'ic-btn only-narrow', title: 'Chats', 'aria-label': 'Chats', onclick: openDrawer }, icon('menu')),
     el('div', { class: 'title', text: c ? c.title : 'Atlas' }), modelChip, phoneChip,
     el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => { const cur = st.current(); if (cur) chatMenu(cur); else toast('Send a message first'); } }, icon('more')));
-  root.replaceChildren(top, scroll, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Atlas can make mistakes. Check important information.' })));
+  root.replaceChildren(top, scroll, fileIn, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Atlas can make mistakes. Check important information.' })));
   paintMode(); paintSend(); paintMessages(col);
   document.addEventListener('atlas:busy', () => { if (send.isConnected) paintSend(); });
   if (c) c.messages.filter((m) => m.role === 'task' && m.task && !TERMINAL.includes(m.task.status) && m.task.id) .forEach(pollTask);
   scroll.scrollTop = scroll.scrollHeight;
+}
+function quickModelMenu(chipEl) {
+  const s = st.S();
+  const items = [];
+  const savedProvs = Object.keys(st.PROVIDERS).filter((p) => (s.keys?.[p] || (p === s.provider && s.apiKey)));
+  for (const p of savedProvs) {
+    const provName = st.PROVIDERS[p][0];
+    const presets = st.SUGGEST[p]?.length ? st.SUGGEST[p] : [s.models?.[p] || st.PROVIDERS[p][1]].filter(Boolean);
+    for (const m of presets) {
+      const active = p === s.provider && m === s.model;
+      items.push({
+        label: `${active ? '✓ ' : ''}${provName} · ${m}`,
+        icon: 'cpu',
+        onClick: () => {
+          st.setS({ provider: p, model: m, apiKey: s.keys?.[p] || s.apiKey });
+          const sp = chipEl?.querySelector('span');
+          if (sp) sp.textContent = m;
+          toast(`Switched to ${provName} (${m})`);
+        },
+      });
+    }
+  }
+  items.push({ label: 'Manage API keys & models…', icon: 'sliders', onClick: () => { location.hash = '#/settings/model'; } });
+  menu('Switch AI model', items);
 }
 function savedPicker(ta, paintSend) {
   const items = st.saved().map((t) => ({ label: t.title, icon: 'bolt', onClick: () => { ta.value = t.goal; ta.dispatchEvent(new Event('input')); ta.focus(); } }));

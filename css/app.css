@@ -104,6 +104,10 @@ svg.i.sm { width: 18px; height: 18px; }
 .ans code { background: var(--fill); padding: 1px 6px; border-radius: 6px; font: .88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ans pre { background: var(--answer); border: 1px solid var(--edge); padding: 12px; border-radius: 12px; overflow-x: auto; }
 .ans pre code { background: none; padding: 0; }
+.codewrap { position: relative; margin: .5em 0; }
+.codewrap pre { margin: 0; padding-top: 32px; }
+.code-copy { position: absolute; top: 6px; right: 8px; padding: 3px 9px; border-radius: 7px; font-size: .75rem; font-weight: 600; background: var(--fill); color: var(--ink2); }
+.code-copy:hover { background: var(--accent-soft); color: var(--accent); }
 .acts { display: flex; gap: 2px; margin-top: 4px; color: var(--ink3); }
 .acts button { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; } .acts button:hover { background: var(--fill); color: var(--ink); }
 .typing { display: inline-flex; gap: 5px; padding: 8px 0; } .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); animation: bl 1.1s infinite ease-in-out; }
@@ -226,3 +230,6 @@ a.rowi { color: inherit; text-decoration: none; }
 .step-lbl { font-weight: 600; color: var(--ink); }
 .step-det { color: var(--ink2); font-size: .8rem; overflow-wrap: anywhere; }
 .step-prev { color: var(--ink3); font-size: .78rem; margin-top: 2px; overflow-wrap: anywhere; }
+.model-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--hair); }
+.model-pills .idea { padding: 6px 11px; font-size: .82rem; }
+.model-pills .idea.mode.agent { margin-bottom: 0; }

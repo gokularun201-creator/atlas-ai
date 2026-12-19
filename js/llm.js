@@ -2,11 +2,15 @@
 const BASES = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', apinex: 'https://api.apinex.bond/v1' };
 export const isDirect = (provider) => provider === 'gemini' || provider === 'anthropic' || provider in BASES;
 
-async function post(url, headers, body) {
+async function post(url, headers, body, attempt = 0) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 60000); let r;
   try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
   catch (e) { clearTimeout(timer); if (e.name === 'AbortError') throw new Error('The AI service took too long to answer. Please try again.'); e.network = true; throw e; }
   clearTimeout(timer);
+  if ((r.status === 502 || r.status === 503) && attempt === 0) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return post(url, headers, body, 1);
+  }
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
   if (!r.ok) {
     const m = (json && (json.error?.message || json.error || json.message)) || text.slice(0, 300) || r.statusText;

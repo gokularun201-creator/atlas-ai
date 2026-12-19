@@ -63,9 +63,9 @@ export const GUIDE = {
   groq: { name: 'Groq', tag: 'Free tier', best: 'Very fast open models, free to start', url: 'https://console.groq.com/keys', open: 'Open Groq keys page', fmt: 'Starts with gsk_', model: 'llama-3.3-70b-versatile',
     steps: ['Open the Groq keys page and sign up (Google or email).', 'Tap “Create API Key”, give it a name such as Atlas.', 'Copy the key right away. Groq shows it only once.'],
     note: 'The free plan is rate-limited. Paid plans remove most limits.' },
-  openrouter: { name: 'OpenRouter', tag: 'Free + paid models', best: 'One key for hundreds of models, some free', url: 'https://openrouter.ai/settings/keys', open: 'Open OpenRouter keys page', fmt: 'Starts with sk-or-', model: 'openrouter/auto',
-    steps: ['Open OpenRouter and sign in.', 'Tap “Create Key”, name it Atlas and create it.', 'Copy the key. For free models, pick a model whose name ends in :free (see openrouter.ai/models). Paid models need credit added under Credits.'],
-    note: 'The model id is written like provider/model-name, for example openrouter/auto.' },
+  openrouter: { name: 'OpenRouter', tag: 'Free + paid models', best: 'One key for hundreds of models, some free', url: 'https://openrouter.ai/settings/keys', open: 'Open OpenRouter keys page', fmt: 'Starts with sk-or-', model: 'openrouter/free',
+    steps: ['Open OpenRouter and sign in.', 'Tap “Create Key”, name it Atlas and create it.', 'Copy the key. Use openrouter/free for free models, or add credit under Credits for paid models.'],
+    note: 'The model id is written like provider/model-name, for example openrouter/free or openrouter/auto.' },
   anthropic: { name: 'Anthropic (Claude)', tag: 'Paid', best: 'Claude models, pay-as-you-go', url: 'https://platform.claude.com/docs/en/get-api-key', open: 'Open Claude API key guide', fmt: 'Starts with sk-ant-', model: 'claude-sonnet-4-5',
     steps: ['Open the guide (button below), sign in to the Claude Console and go to Settings → API keys.', 'Tap “Create key”, name it Atlas and create it.', 'Copy the key at once, it is shown only once. Add credit under Billing, because the API is billed separately from a Claude.ai subscription.'],
     note: 'Without credit you will get a “credit balance too low” error.' },
@@ -93,36 +93,53 @@ function guideCard(p, opts = {}) {
     el('div', { class: 'note', text: 'Key format: ' + g.fmt + (g.model ? ' · Suggested model: ' + g.model : '') }),
     g.note ? el('div', { class: 'note', text: g.note }) : null,
     el('div', { class: 'row' }, g.url ? el('a', { class: 'btn', href: g.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe', 'sm'), g.open) : null,
-      opts.use ? el('button', { class: 'btn sec', onclick: () => { st.setS({ provider: p, model: g.model || st.S().model }); location.hash = '#/settings/model'; } }, 'Use ' + g.name) : null));
+      opts.use ? el('button', { class: 'btn sec', onclick: () => { const s = st.S(); st.setS({ provider: p, model: s.models?.[p] || g.model || s.model, apiKey: s.keys?.[p] ?? '' }); location.hash = '#/settings/model'; } }, 'Use ' + g.name) : null));
 }
 
-const SUGGEST = { gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'], anthropic: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'], openai: ['gpt-4o-mini', 'gpt-4o'], openrouter: ['openrouter/auto'], groq: ['llama-3.3-70b-versatile'], apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'], custom: [] };
+export const SUGGEST = st.SUGGEST;
 function modelPage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' });
   const prov = el('select', {}, Object.entries(st.PROVIDERS).map(([k, v]) => el('option', { value: k, text: v[0], selected: k === s.provider })));
   const dl = el('datalist', { id: 'models' }); const model = el('input', { value: s.model, list: 'models', autocomplete: 'off', placeholder: 'Model id' });
+  const chips = el('div', { class: 'model-pills' });
   const base = el('input', { value: s.baseUrl, placeholder: 'https://example.com/v1', autocomplete: 'off' }); const baseF = field('Base URL (https)', base);
   const key = el('input', { type: 'password', value: s.apiKey, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste your API key here' });
   const eye = el('button', { class: 'ic-btn', type: 'button', title: 'Show or hide key', 'aria-label': 'Show or hide key', onclick: () => { key.type = key.type === 'password' ? 'text' : 'password'; } }, icon('eye', 'sm'));
   const keyF = el('label', { class: 'field keyrow' }, el('span', { text: 'API key' }), el('div', { class: 'keyline' }, key, eye));
   const hint = el('div', { class: 'note hintline', role: 'status' }); const host = el('div');
   const paintGuide = () => { host.replaceChildren(el('div', { class: 'group-title', text: 'How to get a ' + (GUIDE[prov.value]?.name || 'key') + ' API key' }), guideCard(prov.value)); };
-  const fillSug = () => { dl.replaceChildren(...(SUGGEST[prov.value] || []).map((m) => el('option', { value: m }))); baseF.hidden = prov.value !== 'custom'; paintGuide(); checkKey(); };
+  const paintChips = () => {
+    const list = SUGGEST[prov.value] || [];
+    chips.hidden = !list.length;
+    chips.replaceChildren(...list.map((m) => el('button', {
+      type: 'button',
+      class: 'idea' + (model.value.trim() === m ? ' mode agent' : ''),
+      text: m,
+      onclick: () => { model.value = m; paintChips(); },
+    })));
+  };
+  const fillSug = () => { dl.replaceChildren(...(SUGGEST[prov.value] || []).map((m) => el('option', { value: m }))); baseF.hidden = prov.value !== 'custom'; paintChips(); paintGuide(); checkKey(); };
   const checkKey = () => {
     key.value = key.value.replace(/\s+/g, ''); hint.replaceChildren();
     const d = detectProvider(key.value);
-    if (key.value && d && d !== prov.value) hint.append('This key looks like it is from ' + GUIDE[d].name + '. ', el('button', { class: 'linkbtn', type: 'button', onclick: () => { prov.value = d; model.value = st.PROVIDERS[d][1]; fillSug(); } }, 'Switch to ' + GUIDE[d].name));
+    if (key.value && d && d !== prov.value) hint.append('This key looks like it is from ' + GUIDE[d].name + '. ', el('button', { class: 'linkbtn', type: 'button', onclick: () => { prov.value = d; model.value = st.S().models?.[d] || st.PROVIDERS[d][1]; fillSug(); } }, 'Switch to ' + GUIDE[d].name));
     else if (key.value && d) hint.append('Key format looks right for ' + GUIDE[d].name + '.');
     else if (!key.value) hint.append('No key yet? Follow the steps below. It takes about 2 minutes.');
   };
   key.addEventListener('input', checkKey);
-  prov.addEventListener('change', () => { model.value = st.PROVIDERS[prov.value][1]; fillSug(); });
+  model.addEventListener('input', paintChips);
+  prov.addEventListener('change', () => {
+    const cur = st.S();
+    model.value = cur.models?.[prov.value] || st.PROVIDERS[prov.value][1];
+    key.value = cur.keys?.[prov.value] || '';
+    fillSug();
+  });
   fillSug();
   const saveAll = () => st.setS({ provider: prov.value, model: model.value.trim(), baseUrl: base.value.trim(), apiKey: key.value.trim() });
   const test = el('button', { class: 'btn sec', onclick: async () => { saveAll(); out.textContent = 'Testing…'; try { const r = await askModel([{ role: 'user', text: 'Reply with the single word: ready' }]); out.textContent = 'Works ✓  The model replied: ' + r.slice(0, 80); } catch (e) { out.textContent = e.message; } }, text: 'Test model' });
   return page('Model', '#/settings',
-    note('Atlas needs an AI key to chat. A key is like a password that lets this app use an AI service on your account. Pick a service, get a key (steps below) and paste it here.'),
-    group('Step 1 · Choose a service', field('Provider', prov), field('Model', model), dl, baseF),
+    note('Atlas remembers your API key for each provider separately, so you can switch between providers and models anytime.'),
+    group('Step 1 · Choose a service', field('Provider', prov), field('Model', model), chips, dl, baseF),
     group('Step 2 · Paste your key', keyF), hint,
     el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => {
       if (!key.value.trim()) { out.textContent = 'Please paste an API key first.'; toast('Enter an API key first'); key.focus(); return; }
@@ -150,16 +167,72 @@ function keyHelpPage() {
 }
 function phonePage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' }); const list = el('pre', { class: 'note', style: null });
-  const ep = el('input', { value: s.endpoint, placeholder: 'https://your-gateway.example.com/mcp', autocomplete: 'off' });
-  const tk = el('input', { type: 'password', value: s.token, autocomplete: 'off', placeholder: 'Stored only in this browser' });
+  const ep = el('input', { value: s.endpoint, placeholder: 'https://your-phone.ts.net/mcp', autocomplete: 'off', spellcheck: 'false' });
+  const tk = el('input', { type: 'password', value: s.token, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste token from Atlas Android app' });
+  const eye = el('button', { class: 'ic-btn', type: 'button', title: 'Show or hide token', 'aria-label': 'Show or hide token', onclick: () => { tk.type = tk.type === 'password' ? 'text' : 'password'; } }, icon('eye', 'sm'));
+  const tkF = el('label', { class: 'field keyrow' }, el('span', { text: 'Token' }), el('div', { class: 'keyline' }, tk, eye));
+  const epHint = el('div', { class: 'note hintline', role: 'status' });
+  const checkEp = () => {
+    const v = ep.value.trim();
+    epHint.textContent = '';
+    if (!v) { epHint.textContent = 'Needs a public https:// URL (local 192.168.x.x or localhost addresses cannot be reached from the web).'; return true; }
+    if (!/^https:\/\//i.test(v)) { epHint.textContent = '⚠ Endpoint must start with https:// (not http://).'; return false; }
+    if (/^https:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(v)) {
+      epHint.textContent = '⚠ Private Wi-Fi/localhost URLs will not work here. Use Tailscale Funnel or Cloudflare Tunnel.'; return false;
+    }
+    epHint.textContent = 'URL format looks good ✓';
+    return true;
+  };
+  ep.addEventListener('input', checkEp);
+  checkEp();
   const saveC = () => st.setS({ endpoint: ep.value.trim(), token: tk.value.trim() });
-  const test = el('button', { class: 'btn', onclick: async () => { saveC(); out.textContent = 'Testing…'; try { await phone('atlas_list_tasks', { limit: 1 }); out.textContent = 'Connected ✓ Atlas on your phone answered.'; } catch (e) { out.textContent = 'Not connected: ' + e.message; } }, text: 'Test connection' });
-  const recent = el('button', { class: 'btn sec', onclick: async () => { saveC(); try { const j = await phone('atlas_list_tasks', { limit: 10 }); list.textContent = typeof j.data === 'string' ? j.data : JSON.stringify(j.data, null, 2); } catch (e) { list.textContent = e.message; } }, text: 'Recent tasks' });
+  const saveBtn = el('button', { class: 'btn', onclick: () => {
+    if (!ep.value.trim() || !tk.value.trim()) { out.textContent = 'Please enter both the MCP endpoint URL and Token.'; toast('Enter endpoint and token'); return; }
+    if (!checkEp()) { out.textContent = epHint.textContent; toast('Check endpoint URL'); ep.focus(); return; }
+    saveC(); toast('Saved'); out.textContent = 'Saved ✓ Tap “Test connection” to verify your phone responds.';
+  }, text: 'Save' });
+  const test = el('button', { class: 'btn sec', onclick: async () => {
+    if (!ep.value.trim() || !tk.value.trim()) { out.textContent = 'Please enter both the MCP endpoint URL and Token first.'; return; }
+    if (!checkEp()) { out.textContent = epHint.textContent; return; }
+    saveC(); out.textContent = 'Testing…';
+    try { await phone('atlas_list_tasks', { limit: 1 }); out.textContent = 'Connected ✓ Atlas on your phone answered.'; }
+    catch (e) { out.textContent = 'Not connected: ' + e.message; }
+  }, text: 'Test connection' });
+  const recent = el('button', { class: 'btn sec', onclick: async () => {
+    saveC(); list.textContent = 'Loading…';
+    try { const j = await phone('atlas_list_tasks', { limit: 10 }); list.textContent = typeof j.data === 'string' ? j.data : JSON.stringify(j.data, null, 2); }
+    catch (e) { list.textContent = e.message; }
+  }, text: 'Recent tasks' });
+  const disconnect = (s.endpoint || s.token) ? el('button', { class: 'btn danger', onclick: () => {
+    ep.value = ''; tk.value = ''; saveC(); toast('Disconnected'); refresh();
+  }, text: 'Disconnect' }) : null;
+  const faq = (q, a) => el('details', { class: 'faq' }, el('summary', { text: q }), el('p', { text: a }));
+  const statusPill = el('span', { class: 'pill ' + (st.phoneReady() ? 'ok' : ''), text: st.phoneReady() ? 'Configured' : 'Not set up' });
+
   return page('Phone control', '#/settings',
-    note('Run tasks on the Atlas Android app from here. On your phone: Settings → Advanced → Connect a computer → MCP → Remote. Atlas answers on a private address, so this site needs a public https address in front of it: Atlas’s self-hosted gateway, or a tunnel such as Tailscale Funnel or Cloudflare Tunnel.'),
-    group('Connection', field('MCP endpoint', ep), field('Token', tk)), el('div', { class: 'row', style: null }, test, recent), out, list,
-    group('Messages in chat go to', seg([['auto', 'Automatic'], ['agent', 'Agent (tools)'], ['phone', 'Phone'], ['ask', 'AI chat']], s.mode, (v) => { st.setS({ mode: v }); refresh(); })),
-    group('Get the app', link('download', 'Download Atlas APK', '', '#/about', 'Android 11+ · free · open source')));
+    el('div', { class: 'group guide' },
+      el('div', { class: 'rowi' }, el('span', { class: 'tx' }, 'Connect your Android phone', el('small', { text: 'Let Atlas open apps, tap, type, take photos, and run scheduled tasks on your phone.' })), statusPill),
+      el('ol', { class: 'steps' },
+        el('li', {}, 'Install the ', el('a', { href: '#/about', text: 'Atlas Android app' }), ' (Android 11+) and turn on Accessibility permission when prompted.'),
+        el('li', { text: 'On your phone, open Atlas → Settings → Advanced → Connect a computer → MCP → Remote, and copy the Token.' }),
+        el('li', { text: 'Expose your phone’s MCP port over a public https:// address (using Tailscale Funnel, Cloudflare Tunnel, or Atlas Gateway).' }),
+        el('li', { text: 'Paste the public https://.../mcp URL and Token below, tap Save, then tap Test connection.' }))),
+    group('Step 1 · Connection details', field('MCP endpoint (https://.../mcp)', ep), tkF), epHint,
+    el('div', { class: 'row', style: null }, saveBtn, test, recent, disconnect), out, list,
+    group('Step 2 · Where chat messages go', seg([['auto', 'Automatic'], ['agent', 'Agent (tools)'], ['phone', 'Phone'], ['ask', 'AI chat']], s.mode, (v) => { st.setS({ mode: v }); refresh(); }),
+      note('Automatic uses Phone when connected, or Agent mode when no phone is connected.')),
+    group('Get the app', link('download', 'Download Atlas APK', '', '#/about', 'Android 11+ · free · open source')),
+    el('div', { class: 'group-title', text: 'What you can ask once connected' }),
+    el('div', { class: 'group' },
+      el('div', { class: 'rowi' }, el('span', { class: 'tx' }, '“Open the camera and take a photo”')),
+      el('div', { class: 'rowi' }, el('span', { class: 'tx' }, '“Text Mom: I’m home”')),
+      el('div', { class: 'rowi' }, el('span', { class: 'tx' }, '“Find my most recent screenshot”'))),
+    el('div', { class: 'group-title', text: 'Troubleshooting & FAQ' }),
+    el('div', { class: 'group' },
+      faq('Why can’t I use 192.168.x.x or localhost?', 'This website runs on the internet, not on your local Wi-Fi. A public https:// tunnel (like Tailscale Funnel or Cloudflare Tunnel) securely forwards requests to your phone.'),
+      faq('“The endpoint rejected the token”', 'Make sure you copied the exact Token from Atlas Android → Settings → Advanced → Connect a computer → MCP → Remote with no extra spaces.'),
+      faq('“Could not reach the endpoint”', 'Check that Remote MCP is turned ON in the Atlas Android app, your tunnel is running, and the URL ends with /mcp.'),
+      faq('“Sign in required” or 401 error', 'Phone commands go through this site’s secure proxy. Sign in with Google under Settings → Account, or enter an access code under Settings → Access & advanced.')));
 }
 function personaPage() {
   const s = st.S(); const ta = el('textarea', { rows: 5, value: s.personaText || '', placeholder: 'Describe how Atlas should behave' });

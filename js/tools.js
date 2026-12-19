@@ -31,6 +31,7 @@ Available tools:
 Rules:
 - Use tools whenever live info, exact math, file creation, memory updates, or phone actions are needed.
 - After receiving tool results, you may call more tools or write your final clear answer (with NO \`atlas_tool\` blocks).
+- Write math in plain readable Unicode (e.g., √144 × 25 = 300), never raw LaTeX $...$ syntax.
 - Never invent tool results or URLs you did not observe.`;
 
 // ---------- CSP-safe recursive-descent math evaluator ----------

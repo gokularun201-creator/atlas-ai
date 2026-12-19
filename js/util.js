@@ -1,4 +1,4 @@
-﻿const NS = 'http://www.w3.org/2000/svg';
+const NS = 'http://www.w3.org/2000/svg';
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h10', plus: 'M12 5v14M5 12h14', send: 'M12 19V5M5 12l7-7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01',
   chevR: 'M9 6l6 6-6 6', chevL: 'M15 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
@@ -69,7 +69,18 @@ export function md(src) {
     if (/^```/.test(l)) {
       flush(); const code = []; i++;
       while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
-      i++; root.append(el('pre', {}, el('code', { text: code.join('\n') }))); continue;
+      i++;
+      const rawCode = code.join('\n');
+      const cp = el('button', { class: 'code-copy', type: 'button', text: 'Copy', onclick: () => { navigator.clipboard?.writeText(rawCode).then(() => { cp.textContent = 'Copied ✓'; setTimeout(() => { cp.textContent = 'Copy'; }, 1500); }, () => {}); } });
+      root.append(el('div', { class: 'codewrap' }, cp, el('pre', {}, el('code', { text: rawCode }))));
+      continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      flush(); const cells = (x) => x.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const head = cells(l); i += 2; const body = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) body.push(cells(lines[i++]));
+      root.append(el('div', { class: 'tablewrap' }, el('table', {}, el('thead', {}, el('tr', {}, head.map((c) => el('th', {}, inline(c))))), el('tbody', {}, body.map((r) => el('tr', {}, r.map((c) => el('td', {}, inline(c)))))))));
+      continue;
     }
     const h = /^(#{1,3})\s+(.*)$/.exec(l);
     if (h) { flush(); root.append(el('h' + h[1].length, {}, inline(h[2]))); i++; continue; }
