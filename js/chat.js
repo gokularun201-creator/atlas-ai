@@ -3,12 +3,22 @@ import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, menu, confirmDialog, promptDialog } from './ui.js';
 import { markdownToPdf, download, fileName, titleFrom, chatMarkdown, PDF_REQUEST_HINT } from './pdf.js';
+import { AGENT_SYSTEM_PROMPT, parseToolCalls, stripToolBlocks, executeTool, toolSummary } from './tools.js';
 
-export const IDEAS = ['Navigate to the nearest coffee shop', 'Open the camera and take a photo', 'Text Mom: I’m home', 'Search today’s tech news',
-  'Turn on dark mode', 'Play some relaxing music', 'What do my latest emails say?', 'Find my most recent screenshot'];
+export const IDEAS = [
+  'Search today’s top tech news and summarize it',
+  'Calculate compound interest on $10,000 at 7% for 10 years',
+  'Create a downloadable CSV weekly meal plan',
+  'Remember that I prefer concise bullet-point answers',
+  'Navigate to the nearest coffee shop',
+  'Open the camera and take a photo',
+  'Text Mom: I’m home',
+  'Find my most recent screenshot',
+];
 const TERMINAL = ['done', 'failed', 'cancelled', 'completed', 'error'];
+const MAX_AGENT_STEPS = 8;
 const cards = new Map(); const polling = new Set();
-let busy = false, draft = '';
+let busy = false, cancelled = false, draft = '', liveSteps = [];
 
 // ================= drawer =================
 export function renderDrawer(root, closeDrawer) {
@@ -69,15 +79,36 @@ export function renderChat(root, openDrawer) {
   const col = el('div', { class: 'col' }); scroll.append(col);
   const ta = el('textarea', { rows: 1, placeholder: 'Message Atlas', 'aria-label': 'Message', value: draft });
   const send = el('button', { class: 'send', title: 'Send', 'aria-label': 'Send' }, icon('send'));
-  const mode = () => (st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'ask') : st.S().mode);
+  const mode = () => (st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode);
   const modeBtn = el('button', { class: 'mode', title: 'Where messages go' });
-  const paintMode = () => { const m = mode(); modeBtn.className = 'mode' + (m === 'phone' ? ' phone' : ''); modeBtn.replaceChildren(icon(m === 'phone' ? 'phone' : 'sparkle', 'sm'), m === 'phone' ? 'Phone' : 'Ask'); };
+  const paintMode = () => {
+    const m = mode();
+    modeBtn.className = 'mode' + (m === 'phone' ? ' phone' : m === 'agent' ? ' agent' : '');
+    const label = m === 'phone' ? 'Phone' : m === 'agent' ? 'Agent' : 'Ask';
+    modeBtn.replaceChildren(icon(m === 'phone' ? 'phone' : 'sparkle', 'sm'), label);
+  };
   modeBtn.addEventListener('click', () => {
-    const next = mode() === 'phone' ? 'ask' : 'phone';
+    const cur = mode();
+    const next = cur === 'phone' ? 'agent' : cur === 'agent' ? 'phone' : 'agent';
     if (next === 'phone' && !st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; }
-    st.setS({ mode: next }); paintMode(); toast(next === 'phone' ? 'Messages run as tasks on your phone' : 'Messages go to the AI model');
+    st.setS({ mode: next }); paintMode();
+    toast(next === 'phone' ? 'Messages run as tasks on your phone' : 'Agent mode: web search, math, files & memory enabled');
   });
-  const paintSend = () => { send.disabled = busy || !ta.value.trim(); };
+  const paintSend = () => {
+    if (busy) {
+      send.disabled = false;
+      send.className = 'send stop';
+      send.title = 'Stop';
+      send.setAttribute('aria-label', 'Stop');
+      send.replaceChildren(el('span', { class: 'stop-sq' }));
+      return;
+    }
+    send.className = 'send';
+    send.title = 'Send';
+    send.setAttribute('aria-label', 'Send');
+    send.replaceChildren(icon('send'));
+    send.disabled = !ta.value.trim();
+  };
   ta.addEventListener('input', () => {
     draft = ta.value;
     ta.style.height = 'auto';
@@ -85,8 +116,12 @@ export function renderChat(root, openDrawer) {
     ta.style.overflowY = ta.scrollHeight > 180 ? 'auto' : 'hidden';
     paintSend();
   });
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } });
-  const doSend = () => { const t = ta.value.trim(); if (!t || busy) return; ta.value = ''; draft = ''; ta.style.height = 'auto'; ta.style.overflowY = 'hidden'; paintSend(); submit(t); };
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) doSend(); } });
+  const doSend = () => {
+    if (busy) { cancelled = true; toast('Stopping…'); return; }
+    const t = ta.value.trim(); if (!t) return;
+    ta.value = ''; draft = ''; ta.style.height = 'auto'; ta.style.overflowY = 'hidden'; paintSend(); submit(t);
+  };
   send.addEventListener('click', doSend);
 
   const plus = el('button', { class: 'ic-btn', title: 'More', 'aria-label': 'More', onclick: () => menu('', [
@@ -103,9 +138,10 @@ export function renderChat(root, openDrawer) {
   const top = el('div', { class: 'topbar' },
     el('button', { class: 'ic-btn only-narrow', title: 'Chats', 'aria-label': 'Chats', onclick: openDrawer }, icon('menu')),
     el('div', { class: 'title', text: c ? c.title : 'Atlas' }), modelChip, phoneChip,
-    el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => c ? chatMenu(c) : toast('Nothing to show yet') }, icon('more')));
+    el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => { const cur = st.current(); if (cur) chatMenu(cur); else toast('Send a message first'); } }, icon('more')));
   root.replaceChildren(top, scroll, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Atlas can make mistakes. Check important information.' })));
   paintMode(); paintSend(); paintMessages(col);
+  document.addEventListener('atlas:busy', () => { if (send.isConnected) paintSend(); });
   if (c) c.messages.filter((m) => m.role === 'task' && m.task && !TERMINAL.includes(m.task.status) && m.task.id) .forEach(pollTask);
   scroll.scrollTop = scroll.scrollHeight;
 }
@@ -113,6 +149,25 @@ function savedPicker(ta, paintSend) {
   const items = st.saved().map((t) => ({ label: t.title, icon: 'bolt', onClick: () => { ta.value = t.goal; ta.dispatchEvent(new Event('input')); ta.focus(); } }));
   if (!items.length) { toast('No saved tasks yet. Add some under Scheduled tasks.'); return; }
   menu('Saved tasks', items);
+}
+function renderStepsCard(steps, isLive) {
+  if (!steps || !steps.length) return null;
+  const running = steps.find((s) => s.status === 'running');
+  const title = isLive
+    ? (running ? `Working · ${running.label}…` : `Working · ${steps.length} step${steps.length > 1 ? 's' : ''}`)
+    : `Completed ${steps.length} step${steps.length > 1 ? 's' : ''}`;
+  return el('details', { class: 'steps-card', ...(isLive ? { open: true } : {}) },
+    el('summary', {},
+      el('span', { class: 'step-dot ' + (isLive ? 'run' : 'ok') }),
+      el('span', { class: 'steps-title', text: title })),
+    el('div', { class: 'steps-list' }, steps.map((s) =>
+      el('div', { class: 'step-row' },
+        el('span', { class: 'step-st ' + s.status, text: s.status === 'running' ? '⏳' : s.status === 'error' ? '✕' : '✓' }),
+        el('div', { class: 'step-body' },
+          el('div', { class: 'step-head' },
+            el('span', { class: 'step-lbl', text: s.label }),
+            s.detail ? el('span', { class: 'step-det', text: s.detail }) : null),
+          s.preview ? el('div', { class: 'step-prev', text: s.preview }) : null)))));
 }
 function paintMessages(col) {
   col.replaceChildren(); cards.clear();
@@ -126,7 +181,11 @@ function paintMessages(col) {
   }
   const lastAssistant = [...c.messages].reverse().find((m) => m.role === 'assistant');
   for (const m of c.messages) col.append(renderMsg(m, m === lastAssistant));
-  if (busy) col.append(el('div', { class: 'msg', id: 'typing' }, el('div', { class: 'typing' }, el('i'), el('i'), el('i'))));
+  if (busy) {
+    const liveCard = renderStepsCard(liveSteps, true);
+    if (liveCard) col.append(el('div', { class: 'msg' }, liveCard));
+    col.append(el('div', { class: 'msg', id: 'typing' }, el('div', { class: 'typing' }, el('i'), el('i'), el('i'))));
+  }
 }
 function renderMsg(m, isLast) {
   if (m.role === 'user') return el('div', { class: 'msg user' }, el('div', { class: 'bubble', text: m.text }));
@@ -140,25 +199,81 @@ function renderMsg(m, isLast) {
   const mt = titleFrom(m.text);
   const file = m.pdf ? el('div', { class: 'card filecard' }, el('div', { class: 'h' }, icon('book', 'sm'), el('span', { text: mt + '.pdf' })), el('div', { class: 'goal', text: 'PDF document ready' }),
     el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => exportPdf(m.text, mt) }, icon('download', 'sm'), 'Download PDF'))) : null;
-  return el('div', { class: 'msg' }, md(m.text), file, acts);
+  const createdFiles = (m.files || []).map((f) => el('div', { class: 'card filecard' },
+    el('div', { class: 'h' }, icon('folder', 'sm'), el('span', { text: f.name })),
+    el('div', { class: 'goal', text: `${f.bytes} bytes · Ready to download` }),
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => f.isPdf ? exportPdf(f.content, f.name.replace(/\.pdf$/i, '')) : download(new Blob([f.content], { type: f.mime || 'text/plain' }), f.name) }, icon('download', 'sm'), 'Download ' + f.name))));
+  return el('div', { class: 'msg' }, renderStepsCard(m.steps, false), md(m.text), file, ...createdFiles, acts);
 }
 
 // ================= sending =================
-function rerender() { const col = $('#scroll .col'); if (col) { paintMessages(col); const sc = $('#scroll'); sc.scrollTop = sc.scrollHeight; } }
+function rerender() {
+  const col = $('#scroll .col'); if (col) { paintMessages(col); const sc = $('#scroll'); sc.scrollTop = sc.scrollHeight; }
+  const t = $('.topbar .title'); const cur = st.current(); if (t && cur) t.textContent = cur.title;
+}
 export async function submit(text) {
   if (busy) return;
   let c = st.current(); if (!c) c = st.newChat();
   st.addMsg(c, { role: 'user', text });
-  const m = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'ask') : st.S().mode;
+  const m = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode;
   if (m === 'phone' && st.phoneReady()) { rerender(); return runTask(c, text); }
   await ask(c);
 }
 async function ask(c) {
-  busy = true; rerender(); document.dispatchEvent(new Event('atlas:busy'));
-  const lastUser = [...c.messages].reverse().find((x) => x.role === 'user'); const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
-  try { const reply = await askModel(c.messages, wantsPdf ? PDF_REQUEST_HINT : ''); st.addMsg(c, { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) }); }
-  catch (e) { st.addMsg(c, { role: 'error', text: e.message }); }
-  busy = false; if (st.current()?.id === c.id) rerender(); document.dispatchEvent(new Event('atlas:busy'));
+  busy = true; cancelled = false; liveSteps = []; rerender(); document.dispatchEvent(new Event('atlas:busy'));
+  const lastUser = [...c.messages].reverse().find((x) => x.role === 'user');
+  const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
+  const activeMode = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode;
+  const useAgent = activeMode === 'agent';
+  const files = [];
+  try {
+    if (!useAgent) {
+      const reply = await askModel(c.messages, wantsPdf ? PDF_REQUEST_HINT : '');
+      st.addMsg(c, { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) });
+    } else {
+      const extra = AGENT_SYSTEM_PROMPT + (wantsPdf ? '\n\n' + PDF_REQUEST_HINT : '');
+      const workMsgs = c.messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, text: m.text }));
+      let finalReply = '';
+      for (let step = 0; step < MAX_AGENT_STEPS; step++) {
+        if (cancelled) { finalReply = stripToolBlocks(finalReply) || 'Stopped by user.'; break; }
+        const raw = await askModel(workMsgs, extra);
+        if (cancelled) { finalReply = stripToolBlocks(raw) || 'Stopped by user.'; break; }
+        const calls = parseToolCalls(raw);
+        if (!calls.length) { finalReply = stripToolBlocks(raw) || raw; break; }
+        workMsgs.push({ role: 'assistant', text: raw });
+        const results = [];
+        for (const call of calls) {
+          if (cancelled) break;
+          const info = toolSummary(call.tool, call.args);
+          const rec = { label: info.label, detail: info.detail, status: 'running', preview: '' };
+          liveSteps.push(rec); rerender();
+          try {
+            const out = await executeTool(call.tool, call.args, { files });
+            rec.status = 'done'; rec.preview = out.preview || '';
+            results.push(`[Tool Result: ${call.tool}]\n${out.output}`);
+          } catch (err) {
+            rec.status = 'error'; rec.preview = err.message;
+            results.push(`[Tool Error: ${call.tool}]\n${err.message}`);
+          }
+          rerender();
+        }
+        workMsgs.push({ role: 'user', text: results.join('\n\n') + '\n\nContinue. Call another tool if needed, or provide your final answer with no atlas_tool blocks.' });
+        if (step === MAX_AGENT_STEPS - 1 && !cancelled) {
+          finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : ''));
+        }
+      }
+      st.addMsg(c, {
+        role: 'assistant',
+        text: finalReply || 'Done.',
+        ...(liveSteps.length ? { steps: liveSteps.map((s) => ({ ...s })) } : {}),
+        ...(files.length ? { files } : {}),
+        ...(wantsPdf && !files.some((f) => f.isPdf) ? { pdf: true } : {}),
+      });
+    }
+  } catch (e) { st.addMsg(c, { role: 'error', text: e.message }); }
+  busy = false; cancelled = false; liveSteps = [];
+  if (st.current()?.id === c.id) rerender();
+  document.dispatchEvent(new Event('atlas:busy'));
 }
 async function regenerate(m) {
   const c = st.current(); if (!c || busy) return;

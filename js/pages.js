@@ -158,7 +158,7 @@ function phonePage() {
   return page('Phone control', '#/settings',
     note('Run tasks on the Atlas Android app from here. On your phone: Settings → Advanced → Connect a computer → MCP → Remote. Atlas answers on a private address, so this site needs a public https address in front of it: Atlas’s self-hosted gateway, or a tunnel such as Tailscale Funnel or Cloudflare Tunnel.'),
     group('Connection', field('MCP endpoint', ep), field('Token', tk)), el('div', { class: 'row', style: null }, test, recent), out, list,
-    group('Messages in chat go to', seg([['auto', 'Automatic'], ['phone', 'Phone'], ['ask', 'AI model']], s.mode, (v) => { st.setS({ mode: v }); refresh(); })),
+    group('Messages in chat go to', seg([['auto', 'Automatic'], ['agent', 'Agent (tools)'], ['phone', 'Phone'], ['ask', 'AI chat']], s.mode, (v) => { st.setS({ mode: v }); refresh(); })),
     group('Get the app', link('download', 'Download Atlas APK', '', '#/about', 'Android 11+ · free · open source')));
 }
 function personaPage() {

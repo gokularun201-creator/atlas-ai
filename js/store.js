@@ -21,7 +21,7 @@ export const PROVIDERS = {
 let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 };
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
-const ENUM = { theme: ['system', 'light', 'dark'], accent: ['Blue', 'Indigo', 'Purple', 'Pink', 'Teal', 'Graphite'], mode: ['auto', 'phone', 'ask'] };
+const ENUM = { theme: ['system', 'light', 'dark'], accent: ['Blue', 'Indigo', 'Purple', 'Pink', 'Teal', 'Graphite'], mode: ['auto', 'agent', 'phone', 'ask'] };
 function clean(set) {
   for (const [k, ok] of Object.entries(ENUM)) if (!ok.includes(set[k])) set[k] = DEFAULTS[k];
   if (!(set.provider in PROVIDERS)) set.provider = DEFAULTS.provider;

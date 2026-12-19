@@ -1,0 +1,270 @@
+import * as st from './store.js';
+import { uid } from './util.js';
+import { phone } from './api.js';
+
+export const AGENT_SYSTEM_PROMPT = `You are Atlas Agent, a capable multi-step AI assistant with real tools.
+You can use tools to search the web, read live web pages, compute exact math/statistics, create downloadable files (HTML, CSV, JSON, Markdown, SVG, TXT, PDF), manage the user's memory and scheduled tasks, and run actions on a connected Android phone.
+
+To call a tool, output ONLY one or more fenced blocks using this exact format (no extra commentary outside the block when calling tools):
+\`\`\`atlas_tool
+{"tool": "tool_name", "args": {"param": "value"}}
+\`\`\`
+
+Available tools:
+1. web_search — Search the web for current facts, news, docs, or URLs.
+   args: {"query": "search terms"}
+2. read_url — Fetch and read the text of a public https:// web page.
+   args: {"url": "https://example.com"}
+3. calculate — Evaluate math, trigonometry, or list stats (sum, avg, min, max, sqrt, pow, round, pi, e).
+   args: {"expression": "(1250 * 0.18) + avg(10, 20, 30)"}
+4. create_file — Create a downloadable file for the user (supports .md, .txt, .html, .csv, .json, .svg, .js, .py, .css, .pdf). For .pdf, write clean Markdown in content.
+   args: {"filename": "report.csv", "content": "col1,col2\\n1,2"}
+5. save_memory — Save an important user preference or fact to persistent memory.
+   args: {"text": "User prefers concise bullet points"}
+6. list_memories — List all saved memories.
+   args: {}
+7. create_task — Save a reusable or scheduled task.
+   args: {"title": "Morning briefing", "goal": "Summarize top tech news", "time": "08:00", "days": [1,2,3,4,5]}
+8. phone_action — Run a tool on the user's paired Android phone (atlas_run_task, atlas_list_tasks, atlas_device_state).
+   args: {"tool": "atlas_run_task", "args": {"goal": "Open camera"}}
+
+Rules:
+- Use tools whenever live info, exact math, file creation, memory updates, or phone actions are needed.
+- After receiving tool results, you may call more tools or write your final clear answer (with NO \`atlas_tool\` blocks).
+- Never invent tool results or URLs you did not observe.`;
+
+// ---------- CSP-safe recursive-descent math evaluator ----------
+const MATH_FUNCS = {
+  sqrt: Math.sqrt, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil,
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, log: Math.log10, ln: Math.log, exp: Math.exp,
+  pow: Math.pow, min: Math.min, max: Math.max,
+  sum: (...a) => a.reduce((s, x) => s + x, 0),
+  avg: (...a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0),
+};
+const MATH_CONSTS = { pi: Math.PI, e: Math.E };
+
+export function calcEval(expr) {
+  const src = String(expr || '').trim();
+  if (!src || src.length > 500) throw new Error('Expression must be 1–500 characters.');
+  let i = 0;
+  const peek = () => src[i] || '';
+  const skip = () => { while (/\s/.test(peek())) i++; };
+
+  function parseExpr() {
+    let v = parseTerm();
+    while (true) {
+      skip();
+      if (peek() === '+') { i++; v += parseTerm(); }
+      else if (peek() === '-') { i++; v -= parseTerm(); }
+      else break;
+    }
+    return v;
+  }
+  function parseTerm() {
+    let v = parsePow();
+    while (true) {
+      skip();
+      if (peek() === '*') { i++; v *= parsePow(); }
+      else if (peek() === '/') { i++; const d = parsePow(); if (d === 0) throw new Error('Division by zero'); v /= d; }
+      else if (peek() === '%') { i++; v %= parsePow(); }
+      else break;
+    }
+    return v;
+  }
+  function parsePow() {
+    const base = parseUnary();
+    skip();
+    if (peek() === '^' || (src[i] === '*' && src[i + 1] === '*')) {
+      i += peek() === '^' ? 1 : 2;
+      return Math.pow(base, parsePow());
+    }
+    return base;
+  }
+  function parseUnary() {
+    skip();
+    if (peek() === '+') { i++; return parseUnary(); }
+    if (peek() === '-') { i++; return -parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    skip();
+    if (peek() === '(') {
+      i++;
+      const v = parseExpr();
+      skip();
+      if (peek() !== ')') throw new Error('Missing closing parenthesis');
+      i++;
+      return v;
+    }
+    const numM = src.slice(i).match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
+    if (numM) { i += numM[0].length; return Number(numM[0]); }
+    const idM = src.slice(i).match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
+    if (idM) {
+      i += idM[0].length;
+      const name = idM[0].toLowerCase();
+      skip();
+      if (peek() === '(') {
+        const fn = MATH_FUNCS[name];
+        if (!fn) throw new Error(`Unknown function: ${name}`);
+        i++;
+        const args = [];
+        skip();
+        if (peek() !== ')') {
+          args.push(parseExpr());
+          while (true) {
+            skip();
+            if (peek() === ',') { i++; args.push(parseExpr()); }
+            else break;
+          }
+        }
+        skip();
+        if (peek() !== ')') throw new Error(`Missing ) in ${name}()`);
+        i++;
+        return fn(...args);
+      }
+      if (name in MATH_CONSTS) return MATH_CONSTS[name];
+      throw new Error(`Unknown identifier: ${name}`);
+    }
+    throw new Error(`Unexpected character "${peek() || 'EOF'}" at position ${i}`);
+  }
+
+  const out = parseExpr();
+  skip();
+  if (i < src.length) throw new Error(`Unexpected trailing input at position ${i}`);
+  if (!Number.isFinite(out)) throw new Error('Result is not a finite number');
+  return Math.round(out * 1e12) / 1e12;
+}
+
+// ---------- Tool call parsing ----------
+export function parseToolCalls(text) {
+  const calls = [];
+  const re = /```atlas_tool\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = re.exec(String(text || ''))) !== null) {
+    try {
+      const obj = JSON.parse(m[1].trim());
+      if (obj && typeof obj.tool === 'string') {
+        calls.push({ tool: obj.tool.trim(), args: obj.args && typeof obj.args === 'object' ? obj.args : {} });
+      }
+    } catch { /* ignore malformed block */ }
+  }
+  return calls;
+}
+
+export function stripToolBlocks(text) {
+  return String(text || '').replace(/```atlas_tool[\s\S]*?```/gi, '').trim();
+}
+
+export function toolSummary(name, args = {}) {
+  switch (name) {
+    case 'web_search': return { label: 'Search web', detail: String(args.query || '') };
+    case 'read_url': return { label: 'Read web page', detail: String(args.url || '') };
+    case 'calculate': return { label: 'Calculate', detail: String(args.expression || '') };
+    case 'create_file': return { label: 'Create file', detail: String(args.filename || 'file.txt') };
+    case 'save_memory': return { label: 'Save memory', detail: String(args.text || '').slice(0, 80) };
+    case 'list_memories': return { label: 'Check memories', detail: 'Reading saved memories' };
+    case 'create_task': return { label: 'Create task', detail: String(args.title || args.goal || '') };
+    case 'phone_action': return { label: 'Phone action', detail: String(args.tool || 'atlas_run_task') };
+    default: return { label: name, detail: '' };
+  }
+}
+
+const MIME_MAP = {
+  html: 'text/html', htm: 'text/html', csv: 'text/csv', json: 'application/json',
+  md: 'text/markdown', txt: 'text/plain', svg: 'image/svg+xml', js: 'text/javascript',
+  css: 'text/css', py: 'text/x-python', xml: 'application/xml',
+};
+
+async function callWebApi(payload) {
+  const r = await fetch('/api/web', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Web request failed (${r.status})`);
+  return j;
+}
+
+export async function executeTool(name, args = {}, ctx = {}) {
+  switch (name) {
+    case 'web_search': {
+      const q = String(args.query || '').trim();
+      if (!q) throw new Error('query is required');
+      const res = await callWebApi({ action: 'search', query: q });
+      return {
+        preview: `${res.results.length} result(s) for "${q}"`,
+        output: JSON.stringify(res, null, 2),
+      };
+    }
+    case 'read_url': {
+      const url = String(args.url || '').trim();
+      if (!url) throw new Error('url is required');
+      const res = await callWebApi({ action: 'read', url });
+      return {
+        preview: `${res.title || url} (${res.content.length} chars)`,
+        output: `Title: ${res.title}\nURL: ${res.url}\n\n${res.content}`,
+      };
+    }
+    case 'calculate': {
+      const expr = String(args.expression || '').trim();
+      const val = calcEval(expr);
+      return { preview: `${expr} = ${val}`, output: String(val) };
+    }
+    case 'create_file': {
+      const rawName = String(args.filename || 'atlas-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'atlas-output.txt';
+      const content = String(args.content ?? '');
+      const ext = (rawName.split('.').pop() || 'txt').toLowerCase();
+      const file = {
+        id: uid(),
+        name: rawName,
+        content,
+        mime: MIME_MAP[ext] || 'text/plain',
+        isPdf: ext === 'pdf',
+        bytes: new Blob([content]).size,
+      };
+      if (ctx.files) ctx.files.push(file);
+      return {
+        preview: `Created ${rawName} (${file.bytes} bytes)`,
+        output: `File "${rawName}" created (${file.bytes} bytes) and attached for user download.`,
+      };
+    }
+    case 'save_memory': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('text is required');
+      const mem = st.memory();
+      if (!mem.some((m) => m.text.toLowerCase() === text.toLowerCase())) {
+        mem.push({ id: uid(), text });
+        st.save();
+      }
+      return { preview: `Saved: "${text.slice(0, 60)}"`, output: `Memory saved (${mem.length} total).` };
+    }
+    case 'list_memories': {
+      const mem = st.memory();
+      return {
+        preview: `${mem.length} saved memor${mem.length === 1 ? 'y' : 'ies'}`,
+        output: mem.length ? mem.map((m, idx) => `${idx + 1}. ${m.text}`).join('\n') : 'No memories saved yet.',
+      };
+    }
+    case 'create_task': {
+      const goal = String(args.goal || '').trim();
+      if (!goal) throw new Error('goal is required');
+      const title = String(args.title || goal.slice(0, 30)).trim();
+      const time = typeof args.time === 'string' && /^\d{2}:\d{2}$/.test(args.time) ? args.time : '';
+      const days = Array.isArray(args.days) ? args.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [0, 1, 2, 3, 4, 5, 6];
+      st.saved().push({ id: uid(), title, goal, time, days: days.length ? days : [0, 1, 2, 3, 4, 5, 6], last: '' });
+      st.save();
+      return { preview: `Task "${title}" saved`, output: `Created task "${title}" (${time ? 'at ' + time : 'manual/saved'}).` };
+    }
+    case 'phone_action': {
+      if (!st.phoneReady()) {
+        return { preview: 'Phone not connected', output: 'Phone control is not configured. Ask the user to set it up under Settings → Phone control.' };
+      }
+      const tool = String(args.tool || 'atlas_device_state');
+      const res = await phone(tool, args.args || {});
+      return { preview: `${tool} completed`, output: typeof res.data === 'string' ? res.data : JSON.stringify(res.data, null, 2) };
+    }
+    default:
+      throw new Error(`Unknown tool: ${name}`);
+  }
+}
