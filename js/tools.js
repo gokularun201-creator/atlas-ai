@@ -144,7 +144,10 @@ export function parseToolCalls(text) {
     try {
       const obj = JSON.parse(m[1].trim());
       if (obj && typeof obj.tool === 'string') {
-        calls.push({ tool: obj.tool.trim(), args: obj.args && typeof obj.args === 'object' ? obj.args : {} });
+        const rest = { ...obj };
+        delete rest.tool;
+        const args = obj.args && typeof obj.args === 'object' ? obj.args : rest;
+        calls.push({ tool: obj.tool.trim(), args });
       }
     } catch { /* ignore malformed block */ }
   }
@@ -189,7 +192,7 @@ async function callWebApi(payload) {
 export async function executeTool(name, args = {}, ctx = {}) {
   switch (name) {
     case 'web_search': {
-      const q = String(args.query || '').trim();
+      const q = String(args.query || args.q || args.search || args.keywords || '').trim();
       if (!q) throw new Error('query is required');
       const res = await callWebApi({ action: 'search', query: q });
       return {
@@ -198,7 +201,7 @@ export async function executeTool(name, args = {}, ctx = {}) {
       };
     }
     case 'read_url': {
-      const url = String(args.url || '').trim();
+      const url = String(args.url || args.link || args.href || '').trim();
       if (!url) throw new Error('url is required');
       const res = await callWebApi({ action: 'read', url });
       return {
@@ -207,13 +210,13 @@ export async function executeTool(name, args = {}, ctx = {}) {
       };
     }
     case 'calculate': {
-      const expr = String(args.expression || '').trim();
+      const expr = String(args.expression || args.expr || args.formula || '').trim();
       const val = calcEval(expr);
       return { preview: `${expr} = ${val}`, output: String(val) };
     }
     case 'create_file': {
-      const rawName = String(args.filename || 'atlas-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'atlas-output.txt';
-      const content = String(args.content ?? '');
+      const rawName = String(args.filename || args.name || args.file || 'atlas-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'atlas-output.txt';
+      const content = String(args.content ?? args.text ?? args.data ?? '');
       const ext = (rawName.split('.').pop() || 'txt').toLowerCase();
       const file = {
         id: uid(),
@@ -230,7 +233,7 @@ export async function executeTool(name, args = {}, ctx = {}) {
       };
     }
     case 'save_memory': {
-      const text = String(args.text || '').trim();
+      const text = String(args.text || args.memory || args.content || '').trim();
       if (!text) throw new Error('text is required');
       const mem = st.memory();
       if (!mem.some((m) => m.text.toLowerCase() === text.toLowerCase())) {
