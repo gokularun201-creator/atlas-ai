@@ -137,7 +137,7 @@ async function renderPage(ops, n, total, title, lay) {
     else if (o.k === 'l') { ctx.strokeStyle = o.col; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke(); }
     else if (o.k === 't') { ctx.font = o.f; ctx.fillStyle = o.col; ctx.fillText(o.s, o.x, o.y); const lt = latin(o.s); if (lt.trim()) text.push({ ...o, lt }); }
   }
-  ctx.font = `9px ${FONT}`; ctx.fillStyle = '#9a9ba3'; ctx.textAlign = 'center'; ctx.fillText(`${n} / ${total}`, PW / 2, PH - 26); ctx.textAlign = 'left'; ctx.fillText(title.slice(0, 60), M, PH - 26); ctx.textAlign = 'right'; ctx.fillText('Made with Atlas', PW - M, PH - 26); ctx.textAlign = 'left';
+  ctx.font = `9px ${FONT}`; ctx.fillStyle = '#9a9ba3'; ctx.textAlign = 'center'; ctx.fillText(`${n} / ${total}`, PW / 2, PH - 26); ctx.textAlign = 'left'; ctx.fillText(title.slice(0, 60), M, PH - 26); ctx.textAlign = 'right'; ctx.fillText('Made with Outerspace', PW - M, PH - 26); ctx.textAlign = 'left';
   const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.92)); if (!blob) throw new Error('This browser could not create the page image.');
   let content = `q ${PW.toFixed(2)} 0 0 ${PH.toFixed(2)} 0 0 cm /Im0 Do Q\nBT 3 Tr\n`;
   for (const t of text) {
@@ -163,7 +163,7 @@ export async function markdownToPdf(markdown, { title = 'Document' } = {}) {
   const nPages = rendered.length; const pageObj = (i) => 5 + i * 3 + 2; const kids = rendered.map((_, i) => `${pageObj(i)} 0 R`).join(' ');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${nPages} >>`); obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const d = new Date(); const pd = `D:${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
-  obj(4, `<< /Title ${hex16(docTitle)} /Producer (Atlas) /Creator (Atlas web) /CreationDate (${pd}) >>`);
+  obj(4, `<< /Title ${hex16(docTitle)} /Producer (Outerspace) /Creator (Outerspace web) /CreationDate (${pd}) >>`);
   rendered.forEach((p, i) => {
     const im = 5 + i * 3, ct = im + 1, pg = im + 2;
     obj(im, [`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`, p.jpg, '\nendstream']);
@@ -174,12 +174,12 @@ export async function markdownToPdf(markdown, { title = 'Document' } = {}) {
   add(l1(xr + `trailer\n<< /Size ${size} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
   return { blob: new Blob(parts, { type: 'application/pdf' }), pages: nPages, title: docTitle };
 }
-export const fileName = (t) => (String(t || 'atlas').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'atlas') + '.pdf';
+export const fileName = (t) => (String(t || 'outerspace').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'outerspace') + '.pdf';
 export function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.rel = 'noopener'; document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
-export const titleFrom = (md) => { const h = /^#{1,3}\s+(.+)$/m.exec(md || ''); return (h ? h[1] : String(md || '').replace(/[#*`>_-]/g, '').trim().split(/\n/)[0]).slice(0, 60) || 'Atlas answer'; };
+export const titleFrom = (md) => { const h = /^#{1,3}\s+(.+)$/m.exec(md || ''); return (h ? h[1] : String(md || '').replace(/[#*`>_-]/g, '').trim().split(/\n/)[0]).slice(0, 60) || 'Outerspace answer'; };
 export function chatMarkdown(chat) {
   let s = `# ${chat.title}\n\n`;
   for (const m of chat.messages) { if (m.role === 'user') s += `**You:** ${m.text.replace(/\n/g, ' ')}\n\n`; else if (m.role === 'assistant') s += `${m.text}\n\n---\n\n`; else if (m.role === 'task') s += `**Phone task:** ${m.text}\n\n`; }

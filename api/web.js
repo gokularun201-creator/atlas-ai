@@ -101,7 +101,7 @@ async function webSearch(query) {
   if (!results.length) {
     try {
       const r3 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=5&format=json`, {
-        headers: { 'User-Agent': 'AtlasAgent/1.0 (+https://atlasai-agent.vercel.app)' },
+        headers: { 'User-Agent': 'OuterspaceAgent/1.0 (+https://outerspace-ai-agent.vercel.app)' },
         signal: AbortSignal.timeout(8000),
       });
       if (r3.ok) {
@@ -124,7 +124,7 @@ async function readUrl(rawUrl) {
   const r = await safeFetch(u.href, {
     method: 'GET',
     headers: {
-      'User-Agent': 'AtlasAgent/1.0 (+https://atlasai-agent.vercel.app)',
+      'User-Agent': 'OuterspaceAgent/1.0 (+https://outerspace-ai-agent.vercel.app)',
       Accept: 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.8',
     },
     timeoutMs: 15000,

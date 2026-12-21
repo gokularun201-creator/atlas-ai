@@ -44,7 +44,7 @@ export function renderDrawer(root, closeDrawer) {
   };
   q.addEventListener('input', paint);
   root.replaceChildren(
-    el('div', { class: 'd-head' }, el('div', { class: 'logo', text: 'A' }), el('b', { text: 'Atlas' })),
+    el('div', { class: 'd-head' }, el('div', { class: 'logo', text: 'O' }), el('b', { text: 'Outerspace' })),
     el('div', { class: 'search' }, icon('search', 'sm'), q),
     el('button', { class: 'd-new', onclick: () => { st.newChat(); closeDrawer(); location.hash = '#/chat'; document.dispatchEvent(new Event('atlas:chat')); } }, icon('edit', 'sm'), 'New chat'),
     list,
@@ -77,7 +77,7 @@ export function renderChat(root, openDrawer) {
   const c = st.current();
   const scroll = el('div', { class: 'scroll', id: 'scroll' });
   const col = el('div', { class: 'col' }); scroll.append(col);
-  const ta = el('textarea', { rows: 1, placeholder: 'Message Atlas', 'aria-label': 'Message', value: draft });
+  const ta = el('textarea', { rows: 1, placeholder: 'Message Outerspace', 'aria-label': 'Message', value: draft });
   const send = el('button', { class: 'send', title: 'Send', 'aria-label': 'Send' }, icon('send'));
   const mode = () => (st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode);
   const modeBtn = el('button', { class: 'mode', title: 'Where messages go' });
@@ -146,21 +146,23 @@ export function renderChat(root, openDrawer) {
   ]) }, icon('plus'));
 
   const s = st.S();
-  const modelChip = el('button', { class: 'chip', title: 'Switch model', onclick: () => quickModelMenu(modelChip) }, icon('cpu', 'sm'), el('span', { text: s.model || 'Set model' }));
+  const modelChip = el('button', { class: 'chip', title: 'Switch model', onclick: () => quickModelMenu(modelChip) }, icon('cpu', 'sm'), el('span', { text: modelLabel(s) }));
   const phoneChip = el('button', { class: 'chip', title: 'Phone control', onclick: () => { location.hash = '#/phone'; } }, el('i', { class: 'dot ' + (st.phoneReady() ? 'ok' : '') }), el('span', { text: st.phoneReady() ? 'Phone' : 'No phone' }));
   const top = el('div', { class: 'topbar' },
     el('button', { class: 'ic-btn only-narrow', title: 'Chats', 'aria-label': 'Chats', onclick: openDrawer }, icon('menu')),
-    el('div', { class: 'title', text: c ? c.title : 'Atlas' }), modelChip, phoneChip,
+    el('div', { class: 'title', text: c ? c.title : 'Outerspace' }), modelChip, phoneChip,
     el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => { const cur = st.current(); if (cur) chatMenu(cur); else toast('Send a message first'); } }, icon('more')));
-  root.replaceChildren(top, scroll, fileIn, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Atlas can make mistakes. Check important information.' })));
+  root.replaceChildren(top, scroll, fileIn, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Outerspace can make mistakes. Check important information.' })));
   paintMode(); paintSend(); paintMessages(col);
   document.addEventListener('atlas:busy', () => { if (send.isConnected) paintSend(); });
   if (c) c.messages.filter((m) => m.role === 'task' && m.task && !TERMINAL.includes(m.task.status) && m.task.id) .forEach(pollTask);
   scroll.scrollTop = scroll.scrollHeight;
 }
+const modelLabel = (s) => ((s.provider === 'mini' || (!s.apiKey && s.provider !== 'custom')) ? 'Outerspace Mini' : (s.model || 'Set model'));
 function quickModelMenu(chipEl) {
   const s = st.S();
   const items = [];
+  items.push({ label: `${(s.provider === 'mini' || !s.apiKey) ? '✓ ' : ''}Outerspace Mini · free, no key`, icon: 'sparkle', onClick: () => { st.setS({ provider: 'mini', model: 'atlas-mini' }); const sp = chipEl?.querySelector('span'); if (sp) sp.textContent = 'Outerspace Mini'; toast('Switched to Outerspace Mini (free)'); } });
   const savedProvs = Object.keys(st.PROVIDERS).filter((p) => (s.keys?.[p] || (p === s.provider && s.apiKey)));
   for (const p of savedProvs) {
     const provName = st.PROVIDERS[p][0];
@@ -211,8 +213,8 @@ function paintMessages(col) {
   const c = st.current();
   if (!c || !c.messages.length) {
     const needKey = !st.S().apiKey && !st.phoneReady();
-    col.append(el('div', { class: 'empty' }, el('div', { class: 'logo big', text: 'A' }), el('h2', { text: 'What should Atlas do?' }),
-      needKey ? el('div', { class: 'card setup' }, el('div', { class: 'h' }, icon('key', 'sm'), el('span', { text: 'Add your AI key to start' })), el('div', { class: 'goal', text: 'Atlas needs an API key from an AI service. It takes about 2 minutes, and Google Gemini has a free tier.' }), el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { location.hash = '#/settings/model'; }, text: 'Set up my AI key' }), el('button', { class: 'btn sec', onclick: () => { location.hash = '#/keyhelp'; }, text: 'How to get a key' }))) : null,
+    col.append(el('div', { class: 'empty' }, el('div', { class: 'logo big', text: 'O' }), el('h2', { text: 'What should Outerspace do?' }),
+      needKey ? el('div', { class: 'card setup' }, el('div', { class: 'h' }, icon('key', 'sm'), el('span', { text: 'You’re chatting with Outerspace Mini (free)' })), el('div', { class: 'goal', text: 'A small, fast model that needs no key and no download. Add your own AI key for bigger models.' }), el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => { location.hash = '#/settings/model'; }, text: 'Add my own AI key' }), el('button', { class: 'btn sec', onclick: () => { location.hash = '#/keyhelp'; }, text: 'How to get a key' }))) : null,
       el('div', { class: 'ideas' }, IDEAS.map((t) => el('button', { class: 'idea', onclick: () => submit(t), text: t })))));
     return;
   }
@@ -351,7 +353,7 @@ async function runTask(c, goal) {
   try {
     const j = await phone('atlas_run_task', { goal, request_id: crypto.randomUUID() });
     const d = j.data || {}; m.task.id = d.task_id || d.id || null; m.task.data = typeof d === 'object' ? d : { message: d }; m.task.status = statusOf(m.task.data);
-    if (!m.task.id) { m.task.error = 'Atlas did not return a task id. Check the connection under Phone control.'; m.task.status = 'error'; }
+    if (!m.task.id) { m.task.error = 'Outerspace did not return a task id. Check the connection under Phone control.'; m.task.status = 'error'; }
     st.save(); cards.get(m.id)?.();
     if (m.task.id) pollTask(m);
   } catch (e) { m.task.status = 'error'; m.task.error = e.message; st.save(); cards.get(m.id)?.(); }

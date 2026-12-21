@@ -2,7 +2,7 @@ import * as st from './store.js';
 import { uid } from './util.js';
 import { phone } from './api.js';
 
-export const AGENT_SYSTEM_PROMPT = `You are Atlas Agent, a capable multi-step AI assistant with real tools.
+export const AGENT_SYSTEM_PROMPT = `You are Outerspace Agent, a capable multi-step AI assistant with real tools.
 You can use tools to search the web, read live web pages, compute exact math/statistics, create downloadable files (HTML, CSV, JSON, Markdown, SVG, TXT, PDF), manage the user's memory and scheduled tasks, and run actions on a connected Android phone.
 
 To call a tool, output ONLY one or more fenced blocks using this exact format (no extra commentary outside the block when calling tools):
@@ -216,7 +216,7 @@ export async function executeTool(name, args = {}, ctx = {}) {
       return { preview: `${expr} = ${val}`, output: String(val) };
     }
     case 'create_file': {
-      const rawName = String(args.filename || args.name || args.file || 'atlas-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'atlas-output.txt';
+      const rawName = String(args.filename || args.name || args.file || 'outerspace-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'outerspace-output.txt';
       const content = String(args.content ?? args.text ?? args.data ?? '');
       const ext = (rawName.split('.').pop() || 'txt').toLowerCase();
       const file = {

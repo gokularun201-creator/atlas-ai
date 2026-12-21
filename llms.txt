@@ -1,0 +1,12 @@
+# Outerspace AI Agent
+
+> Free, privacy-first AI agent in your browser for live web search, downloadable PDFs & CSVs, exact math, persistent memory, and Android phone automation.
+
+- Website: https://outerspace-ai-agent.vercel.app/
+- Privacy Policy: https://outerspace-ai-agent.vercel.app/privacy.html
+- Terms of Use: https://outerspace-ai-agent.vercel.app/terms.html
+
+## Key Capabilities
+- **Outerspace Mini**: Free built-in text model with no API key required.
+- **Bring Your Own Key**: Supports Google Gemini, Groq, OpenRouter, Anthropic Claude, OpenAI, and custom OpenAI-compatible endpoints (keys stay in browser localStorage).
+- **Tools**: Live web search, web page reader, math calculator, CSV/Markdown/HTML/JSON/PDF generator, persistent memory, and optional Android phone control.

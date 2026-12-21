@@ -2,14 +2,14 @@ import { uid, dayKey } from './util.js';
 
 const KEY = 'atlas.web.v2';
 const DEFAULTS = {
-  onboarded: false, provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', baseUrl: '', keys: {}, models: {}, theme: 'system', accent: 'Blue',
+  onboarded: false, provider: 'mini', model: 'atlas-mini', apiKey: '', baseUrl: '', keys: {}, models: {}, theme: 'system', accent: 'Blue',
   persona: 'default', personaText: '', endpoint: '', token: '', accessCode: '', mode: 'auto', autoArchiveDays: 0, keepRunDetails: true,
 };
 export const PERSONAS = {
-  default: ['Atlas', 'You are Atlas, a capable personal assistant. Be concise, accurate and practical.'],
-  friendly: ['Friendly', 'You are Atlas, a warm and friendly assistant. Keep answers short, encouraging and easy to follow.'],
-  expert: ['Expert', 'You are Atlas, a precise technical expert. Give direct, well-structured answers and state assumptions.'],
-  coach: ['Coach', 'You are Atlas, a supportive coach. Ask one clarifying question when useful and suggest small next steps.'],
+  default: ['Outerspace', 'You are Outerspace, a capable personal assistant. Be concise, accurate and practical.'],
+  friendly: ['Friendly', 'You are Outerspace, a warm and friendly assistant. Keep answers short, encouraging and easy to follow.'],
+  expert: ['Expert', 'You are Outerspace, a precise technical expert. Give direct, well-structured answers and state assumptions.'],
+  coach: ['Coach', 'You are Outerspace, a supportive coach. Ask one clarifying question when useful and suggest small next steps.'],
   custom: ['Custom', ''],
 };
 export const PROVIDERS = {
@@ -18,6 +18,7 @@ export const PROVIDERS = {
   custom: ['OpenAI-compatible (custom URL)', ''],
 };
 export const SUGGEST = {
+  mini: ['atlas-mini'],
   gemini: ['gemini-2.5-flash', 'gemini-3.8-flash'],
   anthropic: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'],
   openai: ['gpt-4o-mini', 'gpt-4o'],
@@ -79,10 +80,10 @@ export const chats = () => data.chats;
 export const memory = () => data.memory;
 export const saved = () => data.saved;
 export const usage = () => data.usage;
-export const exportAll = () => JSON.stringify({ app: 'atlas-web', version: 2, exportedAt: new Date().toISOString(), ...data, settings: { ...data.settings, apiKey: '', keys: {}, token: '', accessCode: '' } }, null, 2);
+export const exportAll = () => JSON.stringify({ app: 'outerspace-web', version: 2, exportedAt: new Date().toISOString(), ...data, settings: { ...data.settings, apiKey: '', keys: {}, token: '', accessCode: '' } }, null, 2);
 export function importAll(text) {
   const d = JSON.parse(text);
-  if (d.app !== 'atlas-web') throw new Error('This is not an Atlas export file.');
+  if (d.app !== 'outerspace-web' && d.app !== 'atlas-web') throw new Error('This is not an Outerspace export file.');
   const keep = { apiKey: data.settings.apiKey, token: data.settings.token, accessCode: data.settings.accessCode };
   data = { ...data, chats: d.chats || [], memory: d.memory || [], saved: d.saved || [], usage: d.usage || {}, settings: clean({ ...DEFAULTS, ...(d.settings || {}), ...keep }) };
   save();
@@ -113,7 +114,7 @@ export function systemPrompt() {
   const s = data.settings;
   const base = s.persona === 'custom' ? (s.personaText || PERSONAS.default[1]) : (PERSONAS[s.persona] || PERSONAS.default)[1];
   const mem = data.memory.map((m) => '- ' + m.text).join('\n');
-  const note = '\n\nYou run inside the Atlas web app. It can turn any of your answers into a downloadable PDF with one tap (the PDF button under each answer) and it has a PDF maker page. If the user asks for a PDF, write the full content in Markdown (start with a # title) and never say you cannot create PDFs.';
+  const note = '\n\nYou run inside the Outerspace web app. It can turn any of your answers into a downloadable PDF with one tap (the PDF button under each answer) and it has a PDF maker page. If the user asks for a PDF, write the full content in Markdown (start with a # title) and never say you cannot create PDFs.';
   return (mem ? base + '\n\nThings to remember about the user:\n' + mem : base) + note;
 }
 export const phoneReady = () => !!(data.settings.endpoint && data.settings.token);

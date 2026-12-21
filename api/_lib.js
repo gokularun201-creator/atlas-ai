@@ -17,13 +17,13 @@ function userLimited(uid) {
 }
 // Returns { ok, uid }. Any signed-in user with a confirmed email is allowed when ALLOW_ANY_GOOGLE_USER=1,
 // otherwise only emails listed in ALLOWED_EMAILS.
-async function supabaseUser(req) {
+async function supabaseUser(req, opts = {}) {
   const url = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY;
-  const open = process.env.ALLOW_ANY_GOOGLE_USER === '1';
+  const open = !!opts.anyUser || process.env.ALLOW_ANY_GOOGLE_USER === '1';
   const allow = String(process.env.ALLOWED_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
   const tok = String(req.headers['x-atlas-token'] || '');
   if (!url || !anon || !tok || (!open && !allow.length) || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) return { ok: false };
-  const key = crypto.createHash('sha256').update(tok).digest('hex'); const c = tokenCache.get(key);
+  const key = (open ? 'o:' : 'c:') + crypto.createHash('sha256').update(tok).digest('hex'); const c = tokenCache.get(key);
   if (c && c.exp > Date.now()) return c.v;
   let v = { ok: false };
   try {
@@ -121,4 +121,4 @@ function safeFetch(urlStr, { method = 'POST', headers = {}, body = '', timeoutMs
   });
 }
 
-module.exports = { checkAccess, assertPublicHttps, safeFetch };
+module.exports = { checkAccess, assertPublicHttps, safeFetch, supabaseUser };

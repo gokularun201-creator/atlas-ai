@@ -12,7 +12,7 @@ async function post(path, body, retried) {
   if (r.status === 401 && !retried) {
     const opts = auth.configured() && !auth.user() ? [{ value: 'google', label: 'Continue with Google', cls: 'btn' }] : [];
     opts.push({ value: 'code', label: 'I have an access code', cls: 'btn sec' }, { value: 'cancel', label: 'Cancel', cls: 'btn sec' });
-    const choice = await choiceDialog('Sign in to continue', auth.user() ? 'This account is not allowed to use the server features. You can use an access code instead.' : 'Sign in with Google to use Atlas. Your chats, memory and saved tasks will sync across your devices.', opts);
+    const choice = await choiceDialog('Sign in to continue', auth.user() ? 'This account is not allowed to use the server features. You can use an access code instead.' : 'Sign in with Google to use Outerspace. Your chats, memory and saved tasks will sync across your devices.', opts);
     if (choice === 'google') { await auth.signInGoogle(); throw new Error('Redirecting to Google…'); }
     if (choice === 'code') {
       const code = await promptDialog('Access code', 'Enter the access code.', '', 'password');
@@ -33,12 +33,16 @@ function explain(msg) {
 }
 export async function askModel(history, extra = '') {
   const s = S();
-  if (!s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
-  if (!s.model) throw new Error('No model set. Open Settings → Model.');
+  const useMini = s.provider === 'mini' || (!s.apiKey && s.provider !== 'custom');
+  if (!useMini && !s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
+  if (!useMini && !s.model) throw new Error('No model set. Open Settings → Model.');
   const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.text }));
   const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
   let j;
-  try {
+  if (useMini) {
+    // Outerspace Mini: free small model on the site's own key. No key needed; signed-in users get a higher limit.
+    j = await post('/api/mini', { system: sys, messages });
+  } else try {
     if (isDirect(s.provider)) {
       // Built-in providers are called straight from the browser: no sign-in needed and the key never touches our server.
       try { j = await askDirect({ provider: s.provider, model: s.model, apiKey: s.apiKey, system: sys, msgs: messages }); }

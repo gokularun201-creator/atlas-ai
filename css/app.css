@@ -233,3 +233,25 @@ a.rowi { color: inherit; text-decoration: none; }
 .model-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--hair); }
 .model-pills .idea { padding: 6px 11px; font-size: .82rem; }
 .model-pills .idea.mode.agent { margin-bottom: 0; }
+
+/* ---------- marketing welcome ---------- */
+.mkt-hero { padding-top: 28px; }
+.mkt-badge { display: inline-block; margin-top: 14px; font-size: .78rem; padding: 4px 12px; }
+.mkt-hero h1 { font-size: 1.95rem; line-height: 1.2; max-width: 520px; margin: 12px auto 10px; }
+.mkt-hero p { max-width: 520px; font-size: 1rem; }
+.mkt-cta { justify-content: center; margin: 14px 0 8px; }
+.mkt-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 4px; }
+.mkt-stat { background: var(--list-surface); border-radius: 14px; padding: 12px 8px; text-align: center; }
+.mkt-stat b { display: block; font-size: 1.25rem; color: var(--accent); }
+.mkt-stat span { font-size: .76rem; color: var(--ink2); }
+.mkt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.mkt-card { background: var(--list-surface); border-radius: 14px; padding: 14px; }
+.mkt-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 8px; }
+.mkt-ic svg { width: 18px; height: 18px; }
+.mkt-card h3 { margin: 0 0 4px; font-size: .96rem; }
+.mkt-card p { margin: 0; font-size: .84rem; color: var(--ink2); line-height: 1.4; }
+.mkt-num { font-weight: 700; font-size: .9rem; }
+@media (max-width: 600px) {
+  .mkt-stats { grid-template-columns: repeat(2, 1fr); }
+  .mkt-grid { grid-template-columns: 1fr; }
+}
