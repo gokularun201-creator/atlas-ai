@@ -11,7 +11,7 @@ const app = $('#app');
 const drawer = el('aside', { class: 'drawer', 'aria-label': 'Chats' });
 const scrim = el('div', { class: 'scrim', hidden: true });
 const main = el('main', { class: 'main' });
-app.append(drawer, scrim, main);
+app.replaceChildren(drawer, scrim, main);
 const closeDrawer = () => { drawer.classList.remove('open'); scrim.hidden = true; };
 const openDrawer = () => { drawer.classList.add('open'); scrim.hidden = false; };
 scrim.addEventListener('click', closeDrawer);
