@@ -72,6 +72,8 @@ function chatMenu(c) {
   ]);
 }
 
+const effectiveMode = (s) => (s.mode === 'auto' ? (st.phoneReady() ? 'phone' : (s.provider === 'outerspace' ? 'ask' : 'agent')) : s.mode);
+
 // ================= chat pane =================
 export function renderChat(root, openDrawer) {
   const c = st.current();
@@ -79,7 +81,7 @@ export function renderChat(root, openDrawer) {
   const col = el('div', { class: 'col' }); scroll.append(col);
   const ta = el('textarea', { rows: 1, placeholder: 'Message Outerspace', 'aria-label': 'Message', value: draft });
   const send = el('button', { class: 'send', title: 'Send', 'aria-label': 'Send' }, icon('send'));
-  const mode = () => (st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode);
+  const mode = () => effectiveMode(st.S());
   const modeBtn = el('button', { class: 'mode', title: 'Where messages go' });
   const paintMode = () => {
     const m = mode();
@@ -255,7 +257,7 @@ export async function submit(text) {
   if (busy) return;
   let c = st.current(); if (!c) c = st.newChat();
   st.addMsg(c, { role: 'user', text });
-  const m = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode;
+  const m = effectiveMode(st.S());
   if (m === 'phone' && st.phoneReady()) { rerender(); return runTask(c, text); }
   await ask(c);
 }
@@ -263,7 +265,7 @@ async function ask(c) {
   busy = true; cancelled = false; liveSteps = []; rerender(); document.dispatchEvent(new Event('atlas:busy'));
   const lastUser = [...c.messages].reverse().find((x) => x.role === 'user');
   const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
-  const activeMode = st.S().mode === 'auto' ? (st.phoneReady() ? 'phone' : 'agent') : st.S().mode;
+  const activeMode = effectiveMode(st.S());
   const useAgent = activeMode === 'agent';
   const files = [];
   try {
