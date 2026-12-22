@@ -14,7 +14,7 @@ export const PERSONAS = {
 };
 export const PROVIDERS = {
   gemini: ['Google Gemini', 'gemini-2.5-flash'], anthropic: ['Anthropic', 'claude-sonnet-4-5'], openai: ['OpenAI', 'gpt-4o-mini'],
-  openrouter: ['OpenRouter', 'openrouter/free'], groq: ['Groq', 'qwen/qwen3.8-27b'], apinex: ['APInex', 'free/deepseek-v4.1-flash'],
+  openrouter: ['OpenRouter', 'openrouter/free'], groq: ['Groq', 'qwen/qwen3.8-27b'], outerspace: ['Outerspace', 'mini-outerspace'], apinex: ['APInex', 'free/deepseek-v4.1-flash'],
   custom: ['OpenAI-compatible (custom URL)', ''],
 };
 export const SUGGEST = {
@@ -24,6 +24,7 @@ export const SUGGEST = {
   openai: ['gpt-4o-mini', 'gpt-4o'],
   openrouter: ['openrouter/free', 'openrouter/auto'],
   groq: ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+  outerspace: ['mini-outerspace'],
   apinex: ['free/deepseek-v4.1-flash', 'free/gpt-6-luna'],
   custom: [],
 };

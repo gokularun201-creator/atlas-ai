@@ -111,6 +111,9 @@ export const GUIDE = {
   apinex: { name: 'APInex', tag: 'Top-up needed', best: 'Reseller with free daily tokens after a top-up', url: 'https://apinex.bond', open: 'Open APInex', fmt: 'Starts with sk-apx-', model: 'free/deepseek-v4.1-flash',
     steps: ['Open APInex and sign in with Google.', 'Go to Billing and top up at least $7. This unlocks the free daily tokens. Some models need a subscription instead.', 'Open API Keys, create a key and copy it.'],
     note: 'APInex is a third-party reseller, so trust it accordingly. Model ids look like free/deepseek-v4.1-flash.' },
+  outerspace: { name: 'Outerspace', tag: 'Cloud VM', best: 'Self-hosted Qwen 2.5 3B on your InstaBox server', url: 'https://dashboard.instabox.sh/machines?open=m_agrjiuhtb34e5np55abljrd5le', open: 'Open InstaBox machine', fmt: 'Starts with sk-outerspace-', model: 'mini-outerspace',
+    steps: ['Resume your garuda-mokka machine on InstaBox so the Ollama proxy on port 8080 is running.', 'Paste your sk-outerspace-… API key and choose mini-outerspace.'],
+    note: 'Runs on your own InstaBox Free Plan VM (pauses after 30 min idle / 2 hours max runtime).' },
   custom: { name: 'Other (OpenAI-compatible)', tag: 'Advanced', best: 'Any service that copies the OpenAI API', url: '', open: '', fmt: 'Depends on the service', model: '',
     steps: ['Find the service’s “Base URL”. It must start with https:// and usually ends in /v1, for example https://api.mistral.ai/v1, https://api.together.xyz/v1 or https://api.deepseek.com.', 'Create an API key on that service and copy it.', 'Pick “OpenAI-compatible (custom URL)” as provider, paste the Base URL, the key, and the exact model id from the service’s model list.'],
     note: 'Servers on your own computer (localhost, Ollama) cannot be reached, because requests go through this site’s server.' },
@@ -118,7 +121,7 @@ export const GUIDE = {
 export function detectProvider(key) {
   const k = String(key || '').trim();
   if (/^sk-ant-/.test(k)) return 'anthropic'; if (/^sk-or-/.test(k)) return 'openrouter'; if (/^gsk_/.test(k)) return 'groq';
-  if (/^sk-apx-?/.test(k)) return 'apinex'; if (/^(AIza|AQ\.)/.test(k)) return 'gemini'; if (/^sk-/.test(k)) return 'openai'; return null;
+  if (/^sk-apx-?/.test(k)) return 'apinex'; if (/^sk-outerspace-/.test(k)) return 'outerspace'; if (/^(AIza|AQ\.)/.test(k)) return 'gemini'; if (/^sk-/.test(k)) return 'openai'; return null;
 }
 function guideCard(p, opts = {}) {
   const g = GUIDE[p]; if (!g) return null;

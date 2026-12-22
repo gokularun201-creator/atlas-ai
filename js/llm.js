@@ -1,5 +1,5 @@
 // Direct browser -> provider calls (no server hop, no sign-in needed). Custom URLs still use the server proxy.
-const BASES = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', apinex: 'https://api.apinex.bond/v1' };
+const BASES = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', outerspace: 'https://8080-agrjiuhtb34e5np55abljrd5le.instabox.tech/v1', apinex: 'https://api.apinex.bond/v1' };
 export const isDirect = (provider) => provider === 'gemini' || provider === 'anthropic' || provider in BASES;
 
 async function post(url, headers, body, attempt = 0) {
@@ -44,8 +44,9 @@ export async function askDirect({ provider, model, apiKey, system, msgs }) {
       { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) });
     return { reply: (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''), usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount } };
   }
-  const useNativeTools = /gpt-oss/i.test(model) && typeof system === 'string' && system.includes('atlas_tool');
-  const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
+  const upstreamModel = provider === 'outerspace' && (model === 'mini-outerspace' || model === 'Outerspace Mini') ? 'qwen2.5:3b' : model;
+  const useNativeTools = /gpt-oss/i.test(upstreamModel) && typeof system === 'string' && system.includes('atlas_tool');
+  const body = { model: upstreamModel, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
   const j = await post(`${BASES[provider]}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, body);
   const msg = j.choices?.[0]?.message;
   const toolCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
