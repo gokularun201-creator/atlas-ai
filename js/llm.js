@@ -19,6 +19,20 @@ async function post(url, headers, body, attempt = 0) {
   return json;
 }
 
+const AGENT_OPENAI_TOOLS = [
+  ['web_search', 'Search the web for current facts, news, docs, or URLs.', { query: { type: 'string' } }, ['query']],
+  ['read_url', 'Fetch and read the text of a public https:// web page.', { url: { type: 'string' } }, ['url']],
+  ['calculate', 'Evaluate math, trigonometry, or list stats.', { expression: { type: 'string' } }, ['expression']],
+  ['create_file', 'Create a downloadable file (.md, .txt, .html, .csv, .json, .svg, .pdf).', { filename: { type: 'string' }, content: { type: 'string' } }, ['filename', 'content']],
+  ['save_memory', 'Save an important user preference or fact to persistent memory.', { text: { type: 'string' } }, ['text']],
+  ['list_memories', 'List all saved memories.', {}, []],
+  ['create_task', 'Save a reusable or scheduled task.', { title: { type: 'string' }, goal: { type: 'string' }, time: { type: 'string' }, days: { type: 'array', items: { type: 'number' } } }, ['title', 'goal']],
+  ['phone_action', 'Run a tool on the paired Android phone.', { tool: { type: 'string' }, args: { type: 'object' } }, ['tool']],
+].map(([name, description, properties, required]) => ({
+  type: 'function',
+  function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
+}));
+
 /** msgs: [{role:'user'|'assistant', content}] -> { reply, usage:{in,out} } */
 export async function askDirect({ provider, model, apiKey, system, msgs }) {
   if (provider === 'anthropic') {
@@ -30,6 +44,19 @@ export async function askDirect({ provider, model, apiKey, system, msgs }) {
       { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) });
     return { reply: (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''), usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount } };
   }
-  const j = await post(`${BASES[provider]}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, { model, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs] });
-  return { reply: j.choices?.[0]?.message?.content || '', usage: { in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens } };
+  const useNativeTools = /gpt-oss/i.test(model) && typeof system === 'string' && system.includes('atlas_tool');
+  const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
+  const j = await post(`${BASES[provider]}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, body);
+  const msg = j.choices?.[0]?.message;
+  const toolCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
+  let reply = msg?.content || '';
+  if (toolCalls.length) {
+    const blocks = toolCalls.map((tc) => {
+      let args = {};
+      try { args = typeof tc.function?.arguments === 'string' ? JSON.parse(tc.function.arguments || '{}') : (tc.function?.arguments || {}); } catch (e) { /* ignore */ }
+      return '```atlas_tool\n' + JSON.stringify({ tool: tc.function?.name, args }) + '\n```';
+    });
+    reply = (reply ? reply + '\n' : '') + blocks.join('\n');
+  }
+  return { reply, usage: { in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens } };
 }
