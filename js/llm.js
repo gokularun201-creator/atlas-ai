@@ -44,7 +44,7 @@ export async function askDirect({ provider, model, apiKey, system, msgs }) {
       { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) });
     return { reply: (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''), usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount } };
   }
-  const upstreamModel = provider === 'outerspace' && (model === 'mini-outerspace' || model === 'Outerspace Mini') ? 'qwen2.5:3b' : model;
+  const upstreamModel = provider === 'outerspace' && (model === 'mini-outerspace' || model === 'Outerspace Mini') ? 'qwen2.5:1.5b' : model;
   const useNativeTools = /gpt-oss/i.test(upstreamModel) && typeof system === 'string' && system.includes('atlas_tool');
   const body = { model: upstreamModel, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(provider === 'outerspace' ? { max_tokens: 512 } : {}), ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
   const j = await post(`${BASES[provider]}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, body);
