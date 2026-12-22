@@ -36,7 +36,7 @@ export async function askModel(history, extra = '') {
   const useMini = s.provider === 'mini' || (!s.apiKey && s.provider !== 'custom');
   if (!useMini && !s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!useMini && !s.model) throw new Error('No model set. Open Settings → Model.');
-  const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.text }));
+  const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-24).map((m) => ({ role: m.role, content: m.text }));
   const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
   let j;
   if (useMini) {

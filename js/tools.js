@@ -179,14 +179,22 @@ const MIME_MAP = {
   css: 'text/css', py: 'text/x-python', xml: 'application/xml',
 };
 
+const WEB_CACHE = new Map();
+const WEB_CACHE_TTL = 5 * 60 * 1000;
+
 async function callWebApi(payload) {
+  const key = JSON.stringify(payload);
+  const hit = WEB_CACHE.get(key);
+  if (hit && Date.now() - hit.ts < WEB_CACHE_TTL) return hit.data;
   const r = await fetch('/api/web', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: key,
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Web request failed (${r.status})`);
+  if (WEB_CACHE.size >= 50) WEB_CACHE.delete(WEB_CACHE.keys().next().value);
+  WEB_CACHE.set(key, { ts: Date.now(), data: j });
   return j;
 }
 
@@ -198,16 +206,17 @@ export async function executeTool(name, args = {}, ctx = {}) {
       const res = await callWebApi({ action: 'search', query: q });
       return {
         preview: `${res.results.length} result(s) for "${q}"`,
-        output: JSON.stringify(res, null, 2),
+        output: JSON.stringify(res),
       };
     }
     case 'read_url': {
       const url = String(args.url || args.link || args.href || '').trim();
       if (!url) throw new Error('url is required');
       const res = await callWebApi({ action: 'read', url });
+      const body = String(res.content || '').slice(0, 6000);
       return {
         preview: `${res.title || url} (${res.content.length} chars)`,
-        output: `Title: ${res.title}\nURL: ${res.url}\n\n${res.content}`,
+        output: `Title: ${res.title}\nURL: ${res.url}\n\n${body}`,
       };
     }
     case 'calculate': {

@@ -283,22 +283,26 @@ async function ask(c) {
         const calls = parseToolCalls(raw);
         if (!calls.length) { finalReply = stripToolBlocks(raw) || raw; break; }
         workMsgs.push({ role: 'assistant', text: raw });
-        const results = [];
-        for (const call of calls) {
-          if (cancelled) break;
+        const batch = calls.map((call) => {
           const info = toolSummary(call.tool, call.args);
           const rec = { label: info.label, detail: info.detail, status: 'running', preview: '' };
-          liveSteps.push(rec); rerender();
+          liveSteps.push(rec);
+          return { call, rec };
+        });
+        rerender();
+        const results = await Promise.all(batch.map(async ({ call, rec }) => {
+          if (cancelled) return `[Tool Cancelled: ${call.tool}]`;
           try {
             const out = await executeTool(call.tool, call.args, { files });
             rec.status = 'done'; rec.preview = out.preview || '';
-            results.push(`[Tool Result: ${call.tool}]\n${out.output}`);
+            rerender();
+            return `[Tool Result: ${call.tool}]\n${out.output}`;
           } catch (err) {
             rec.status = 'error'; rec.preview = err.message;
-            results.push(`[Tool Error: ${call.tool}]\n${err.message}`);
+            rerender();
+            return `[Tool Error: ${call.tool}]\n${err.message}`;
           }
-          rerender();
-        }
+        }));
         workMsgs.push({ role: 'user', text: results.join('\n\n') + '\n\nContinue. Call another tool if needed, or provide your final answer with no atlas_tool blocks.' });
         if (step === MAX_AGENT_STEPS - 1 && !cancelled) {
           finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : ''));

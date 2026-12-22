@@ -7,7 +7,7 @@ async function post(url, headers, body, attempt = 0) {
   try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
   catch (e) { clearTimeout(timer); if (e.name === 'AbortError') throw new Error('The AI service took too long to answer. Please try again.'); e.network = true; throw e; }
   clearTimeout(timer);
-  if ((r.status === 502 || r.status === 503) && attempt === 0) {
+  if ((r.status === 502 || r.status === 503 || r.status === 504) && attempt === 0) {
     await new Promise((ok) => setTimeout(ok, 1500));
     return post(url, headers, body, 1);
   }
