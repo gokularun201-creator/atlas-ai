@@ -96,7 +96,7 @@ export const GUIDE = {
   gemini: { name: 'Google Gemini', tag: 'Free tier', best: 'Best to start: free, fast, no card needed', url: 'https://aistudio.google.com/apikey', open: 'Open Google AI Studio', fmt: 'Starts with AIza… or AQ.…', model: 'gemini-2.5-flash',
     steps: ['Open Google AI Studio (button below) and sign in with your Google account.', 'Tap “Create API key”. Choose “Create API key in new project” if it asks.', 'Copy the key it shows you.'],
     note: 'The free tier has daily limits and is not available in every country. On the free tier Google may use your prompts to improve its products, so do not send private data.' },
-  groq: { name: 'Groq', tag: 'Free tier', best: 'Very fast open models, free to start', url: 'https://console.groq.com/keys', open: 'Open Groq keys page', fmt: 'Starts with gsk_', model: 'llama-3.3-70b-versatile',
+  groq: { name: 'Groq', tag: 'Free tier', best: 'Very fast open models, free to start', url: 'https://console.groq.com/keys', open: 'Open Groq keys page', fmt: 'Starts with gsk_', model: 'openai/gpt-oss-120b',
     steps: ['Open the Groq keys page and sign up (Google or email).', 'Tap “Create API Key”, give it a name such as Outerspace.', 'Copy the key right away. Groq shows it only once.'],
     note: 'The free plan is rate-limited. Paid plans remove most limits.' },
   openrouter: { name: 'OpenRouter', tag: 'Free + paid models', best: 'One key for hundreds of models, some free', url: 'https://openrouter.ai/settings/keys', open: 'Open OpenRouter keys page', fmt: 'Starts with sk-or-', model: 'openrouter/free',

@@ -166,7 +166,8 @@ function quickModelMenu(chipEl) {
   const savedProvs = Object.keys(st.PROVIDERS).filter((p) => (s.keys?.[p] || (p === s.provider && s.apiKey)));
   for (const p of savedProvs) {
     const provName = st.PROVIDERS[p][0];
-    const presets = st.SUGGEST[p]?.length ? st.SUGGEST[p] : [s.models?.[p] || st.PROVIDERS[p][1]].filter(Boolean);
+    const customModel = s.models?.[p] || (p === s.provider ? s.model : '');
+    const presets = [...new Set([customModel, ...(st.SUGGEST[p] || []), st.PROVIDERS[p][1]].filter(Boolean))];
     for (const m of presets) {
       const active = p === s.provider && m === s.model;
       items.push({
