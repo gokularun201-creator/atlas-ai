@@ -33,7 +33,7 @@ module.exports = async (req, res) => {
   if (!apiKey || !model || !Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: 'provider, model, apiKey and messages are required.' });
   }
-  const msgs = messages.slice(-40).map((m) => ({
+  const msgs = messages.slice(-100).map((m) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
     content: clip(m.content, 12000),
   }));

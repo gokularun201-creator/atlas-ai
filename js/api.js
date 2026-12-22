@@ -31,12 +31,27 @@ function explain(msg) {
   if (/\(404\)|model.*not found|not found.*model/i.test(m)) return m + '\n\nTip: check the model name in Settings → Model.';
   return m;
 }
+function trimHistory(history, provider) {
+  const maxMsgs = provider === 'outerspace' ? 40 : 120;
+  const maxChars = provider === 'outerspace' ? 12000 : 120000;
+  const all = history.filter((m) => m.role === 'user' || m.role === 'assistant');
+  const out = [];
+  let total = 0;
+  for (let i = all.length - 1; i >= 0 && out.length < maxMsgs; i--) {
+    const content = String(all[i].text || '');
+    if (out.length && total + content.length > maxChars) break;
+    out.push({ role: all[i].role, content });
+    total += content.length;
+  }
+  return out.reverse();
+}
+
 export async function askModel(history, extra = '') {
   const s = S();
   const useMini = s.provider === 'mini' || (!s.apiKey && s.provider !== 'custom');
   if (!useMini && !s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!useMini && !s.model) throw new Error('No model set. Open Settings → Model.');
-  const messages = history.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-24).map((m) => ({ role: m.role, content: m.text }));
+  const messages = trimHistory(history, useMini ? 'mini' : s.provider);
   const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
   let j;
   if (useMini) {
