@@ -46,7 +46,7 @@ export async function askDirect({ provider, model, apiKey, system, msgs }) {
   }
   const upstreamModel = provider === 'outerspace' && (model === 'mini-outerspace' || model === 'Outerspace Mini') ? 'qwen2.5:3b' : model;
   const useNativeTools = /gpt-oss/i.test(upstreamModel) && typeof system === 'string' && system.includes('atlas_tool');
-  const body = { model: upstreamModel, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
+  const body = { model: upstreamModel, messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs], ...(provider === 'outerspace' ? { max_tokens: 512 } : {}), ...(useNativeTools ? { tools: AGENT_OPENAI_TOOLS, tool_choice: 'auto' } : {}) };
   const j = await post(`${BASES[provider]}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, body);
   const msg = j.choices?.[0]?.message;
   const toolCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
