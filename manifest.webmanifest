@@ -4,12 +4,25 @@
   "id": "/",
   "start_url": "/",
   "scope": "/",
+  "lang": "en",
+  "dir": "ltr",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
   "background_color": "#0E0E10",
   "theme_color": "#0A7CFF",
   "description": "Free, privacy-first AI agent for live web search, PDFs, Word docs, PowerPoint slides, HTML websites, and Android phone control.",
   "categories": ["productivity", "utilities", "developer"],
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "/og-image.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Outerspace AI Agent"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
