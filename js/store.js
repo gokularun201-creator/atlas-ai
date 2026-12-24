@@ -96,7 +96,13 @@ export function newChat() { const c = { id: uid(), title: 'New chat', pinned: fa
 export const getChat = (id) => data.chats.find((c) => c.id === id);
 export const current = () => getChat(data.current);
 export const setCurrent = (id) => { data.current = id; save(); };
-export function addMsg(chat, m) { const msg = { id: uid(), ts: Date.now(), ...m }; chat.messages.push(msg); chat.updated = Date.now(); if (chat.title === 'New chat' && m.role === 'user') chat.title = m.text.replace(/\s+/g, ' ').slice(0, 48) || 'New chat'; save(); return msg; }
+export function addMsg(chat, m) {
+  const target = (chat && chat.id && getChat(chat.id)) || chat;
+  const msg = { id: uid(), ts: Date.now(), ...m };
+  target.messages.push(msg); target.updated = Date.now();
+  if (target.title === 'New chat' && m.role === 'user') target.title = m.text.replace(/\s+/g, ' ').slice(0, 48) || 'New chat';
+  save(); return msg;
+}
 export function deleteChat(id) { data.deleted[id] = Date.now(); data.chats = data.chats.filter((c) => c.id !== id); if (data.current === id) data.current = null; save(); }
 function prune() {
   const days = data.settings.autoArchiveDays;

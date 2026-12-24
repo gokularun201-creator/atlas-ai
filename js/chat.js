@@ -297,12 +297,13 @@ async function ask(c) {
   const useAgent = activeMode === 'agent';
   const files = [];
   try {
+    const liveChat = () => (c && c.id && st.getChat(c.id)) || c;
     if (!useAgent) {
-      const reply = await askModel(c.messages, wantsPdf ? PDF_REQUEST_HINT : '');
-      st.addMsg(c, { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) });
+      const reply = await askModel(liveChat().messages, wantsPdf ? PDF_REQUEST_HINT : '');
+      st.addMsg(liveChat(), { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) });
     } else {
       const extra = AGENT_SYSTEM_PROMPT + (wantsPdf ? '\n\n' + PDF_REQUEST_HINT : '');
-      const workMsgs = c.messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, text: m.text }));
+      const workMsgs = liveChat().messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, text: m.text }));
       let finalReply = '';
       for (let step = 0; step < MAX_AGENT_STEPS; step++) {
         if (cancelled) { finalReply = stripToolBlocks(finalReply) || 'Stopped by user.'; break; }
@@ -336,7 +337,7 @@ async function ask(c) {
           finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : ''));
         }
       }
-      st.addMsg(c, {
+      st.addMsg(liveChat(), {
         role: 'assistant',
         text: finalReply || 'Done.',
         ...(liveSteps.length ? { steps: liveSteps.map((s) => ({ ...s })) } : {}),
@@ -344,7 +345,7 @@ async function ask(c) {
         ...(wantsPdf && !files.some((f) => f.isPdf) ? { pdf: true } : {}),
       });
     }
-  } catch (e) { st.addMsg(c, { role: 'error', text: e.message }); }
+  } catch (e) { st.addMsg((c && c.id && st.getChat(c.id)) || c, { role: 'error', text: e.message }); }
   busy = false; cancelled = false; liveSteps = [];
   if (st.current()?.id === c.id) rerender();
   document.dispatchEvent(new Event('atlas:busy'));
