@@ -55,7 +55,13 @@ window.matchMedia('(min-width: 900px)').addEventListener('change', (e) => {
 });
 document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/?/, '') || 'chat') === 'chat') renderChat(main, openDrawer); });
 (async () => {
-  try { await auth.handleCallback(); } catch (e) { toast(e.message); }
+  try {
+    const signedIn = await auth.handleCallback();
+    if (signedIn && auth.user()) {
+      st.setS({ onboarded: true });
+      if (location.hash !== '#/chat') location.hash = '#/chat';
+    }
+  } catch (e) { toast('Google sign-in error: ' + e.message); }
   if (auth.user() && !st.S().onboarded) st.setS({ onboarded: true });
   route(); auth.start();
   auth.onChange(() => { applyTheme(); route(); });

@@ -30,13 +30,23 @@ export async function signInGoogle() {
 }
 /** Call once on page load. Returns true if a sign-in callback was handled. */
 export async function handleCallback() {
-  const p = new URLSearchParams(location.search); const err = p.get('error_description') || p.get('error');
+  const p = new URLSearchParams(location.search);
+  const hp = new URLSearchParams(location.hash.startsWith('#') && location.hash.includes('access_token=') ? location.hash.slice(1) : '');
+  const err = p.get('error_description') || p.get('error') || hp.get('error_description') || hp.get('error');
   const code = p.get('code');
-  if (!code && !err) return false;
+  const accessToken = hp.get('access_token');
+  if (!code && !err && !accessToken) return false;
   history.replaceState(null, '', location.pathname + '#/chat');
   if (err) throw new Error(err);
+  if (accessToken) {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: hdr(accessToken) });
+    const u = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(u.error_description || u.msg || 'Sign-in failed.');
+    setSession({ access_token: accessToken, refresh_token: hp.get('refresh_token') || '', expires_in: Number(hp.get('expires_in') || 3600), user: u });
+    st.switchAccount(session?.user?.id || null); emit(); return true;
+  }
   const verifier = localStorage.getItem(PKCE); localStorage.removeItem(PKCE);
-  if (!verifier) throw new Error('Sign-in expired. Please try again.');
+  if (!verifier) throw new Error('Sign-in expired (missing PKCE verifier). Please click Continue with Google again.');
   const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, { method: 'POST', headers: hdr(), body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.msg || 'Sign-in failed.');
