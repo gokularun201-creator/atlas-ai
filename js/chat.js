@@ -233,7 +233,7 @@ function paintMessages(col) {
 function previewHtml(name, htmlContent) {
   const d = el('dialog', { class: 'preview-dlg' },
     el('div', { class: 'dlg-h' }, el('span', { text: name }), el('button', { class: 'ic-btn', 'aria-label': 'Close', onclick: () => d.close() }, icon('x', 'sm'))),
-    el('iframe', { class: 'html-prev', sandbox: 'allow-scripts', src: 'data:text/html;charset=utf-8,' + encodeURIComponent(htmlContent), title: name }),
+    el('iframe', { class: 'html-prev', sandbox: '', srcdoc: htmlContent, title: name }),
     el('div', { class: 'dlg-f' },
       el('button', { class: 'btn sec', onclick: () => d.close(), text: 'Close' }),
       el('button', { class: 'btn', onclick: () => download(new Blob([htmlContent], { type: 'text/html' }), name) }, icon('download', 'sm'), 'Download ' + name)));
