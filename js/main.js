@@ -65,7 +65,18 @@ document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/
   } catch (e) { toast('Google sign-in error: ' + e.message); }
   if (auth.user() && !st.S().onboarded) st.setS({ onboarded: true });
   route(); auth.start();
-  auth.onChange(() => { applyTheme(); route(); });
+  let lastUid = auth.user()?.id || null;
+  auth.onChange(() => {
+    const curUid = auth.user()?.id || null;
+    const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
+    if (curUid !== lastUid) {
+      lastUid = curUid;
+      applyTheme();
+      route();
+    } else if (h === 'account') {
+      route();
+    }
+  });
 })();
 
 // Timed tasks: run while this tab is open and the phone is connected.

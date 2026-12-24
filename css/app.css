@@ -37,7 +37,7 @@
 :root[data-accent="Graphite"] { --acc-l: #3A3A3C; --acc-d: #E5E5EA; --on-d: #1C1C1E; }
 
 *, *::before, *::after { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased;
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
@@ -78,7 +78,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .search { margin: 8px 14px; display: flex; align-items: center; gap: 8px; background: var(--fill); border-radius: 12px; padding: 0 10px; color: var(--ink3); }
 .search input { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; outline: none; }
 .d-new { margin: 4px 14px 6px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
-.d-scroll { flex: 1; overflow-y: auto; padding: 4px 8px; }
+.d-scroll { flex: 1; overflow-y: auto; padding: 4px 8px; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
 .d-sec { font-size: .75rem; color: var(--ink3); padding: 12px 10px 4px; text-transform: none; letter-spacing: .02em; }
 .d-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; }
 .d-row:hover, .d-row.on { background: var(--fill); }
@@ -88,7 +88,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .d-foot .d-row { color: var(--ink); }
 
 /* ---------- chat ---------- */
-.scroll { flex: 1; overflow-y: auto; padding: 8px 16px 12px; scroll-behavior: smooth; }
+.scroll { flex: 1; overflow-y: auto; padding: 8px 16px 12px; overscroll-behavior-y: contain; scrollbar-gutter: stable; overflow-anchor: none; }
 .col { max-width: 780px; margin: 0 auto; width: 100%; }
 .empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 24px 0; }
 .empty h2 { margin: 6px 0 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -.01em; }
@@ -138,7 +138,7 @@ svg.i.sm { width: 18px; height: 18px; }
 body.is-welcome .drawer { display: none; }
 body.is-welcome .page { left: 0; }
 .page .topbar { background: var(--list-bg); }
-.page .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 32px); }
+.page .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 32px); overscroll-behavior-y: contain; scrollbar-gutter: stable; }
 .page .inner { max-width: 640px; margin: 0 auto; }
 .group-title { font-size: .8rem; color: var(--ink2); padding: 18px 16px 6px; }
 .group { background: var(--list-surface); border-radius: 14px; overflow: hidden; }
