@@ -209,6 +209,9 @@ a.rowi { color: inherit; text-decoration: none; }
 .ans .tablewrap, .pdfprev .tablewrap { overflow-x: auto; margin: .6em 0; } .ans table, .pdfprev table { border-collapse: collapse; font-size: .92rem; min-width: 60%; }
 .ans th, .ans td, .pdfprev th, .pdfprev td { border: 1px solid var(--hair); padding: 6px 10px; text-align: left; vertical-align: top; } .ans th, .pdfprev th { background: var(--fill); font-weight: 600; }
 .card.filecard { margin: 10px 0 2px; text-align: left; } .pdfprevwrap { padding: 4px 16px 12px; } .pdfprev { max-height: 420px; overflow: auto; }
+dialog.preview-dlg { width: min(96vw, 1020px); height: min(88vh, 760px); max-height: 88vh; }
+dialog.preview-dlg .dlg-h { display: flex; align-items: center; justify-content: space-between; }
+iframe.html-prev { flex: 1 1 auto; width: 100%; border: 0; background: #fff; min-height: 360px; }
 .pdfprev h1, .pdfprev h2, .pdfprev h3 { margin: .8em 0 .3em; } .pdfprev p { margin: .5em 0; } .pdfprev pre { background: var(--answer); padding: 10px; border-radius: 10px; overflow-x: auto; }
 
 /* ---------- agent steps & stop button ---------- */

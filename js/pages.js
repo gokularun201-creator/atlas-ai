@@ -64,7 +64,7 @@ function welcome(openDrawer) {
       el('div', { class: 'group-title', text: 'Why people choose Outerspace' }),
       el('div', { class: 'mkt-grid' },
         cap('globe', 'Live Web Search & Reader', 'Finds up-to-date facts and reads public web pages cleanly—no hallucinated links.'),
-        cap('folder', 'Instant Files & PDFs', 'Generates downloadable CSV, HTML, JSON, Markdown, and formatted PDFs in one tap.'),
+        cap('folder', 'PDFs, Docs, Slides & Websites', 'Generates downloadable PDF, Word (.docx), PowerPoint (.pptx), CSV, JSON, and live-preview HTML websites.'),
         cap('bolt', 'Multi-Step Agent Mode', 'Plans, calculates, searches, and shows live collapsible step cards while working.'),
         cap('cpu', 'Bring Any AI Model', 'Use free tiers from Google Gemini, OpenRouter, or Groq—or switch to Claude & OpenAI anytime.'),
         cap('bulb', 'Persistent Memory', 'Remembers your preferences and instructions across chats without repeating yourself.'),

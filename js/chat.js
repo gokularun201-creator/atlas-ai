@@ -3,17 +3,18 @@ import * as st from './store.js';
 import { askModel, phone } from './api.js';
 import { toast, menu, confirmDialog, promptDialog } from './ui.js';
 import { markdownToPdf, download, fileName, titleFrom, chatMarkdown, PDF_REQUEST_HINT } from './pdf.js';
+import { markdownToDocx, markdownToDoc, slidesToPptx } from './docs.js';
 import { AGENT_SYSTEM_PROMPT, parseToolCalls, stripToolBlocks, executeTool, toolSummary } from './tools.js';
 
 export const IDEAS = [
-  'Search today’s top tech news and summarize it',
+  'Build a responsive dark-mode portfolio website in HTML',
+  'Create a 6-slide PowerPoint (.pptx) pitch deck for an AI startup',
+  'Write a detailed project proposal Word doc (.docx) with timeline table',
+  'Research today’s top AI news and export a structured PDF report',
   'Calculate compound interest on $10,000 at 7% for 10 years',
   'Create a downloadable CSV weekly meal plan',
   'Remember that I prefer concise bullet-point answers',
-  'Navigate to the nearest coffee shop',
   'Open the camera and take a photo',
-  'Text Mom: I’m home',
-  'Find my most recent screenshot',
 ];
 const TERMINAL = ['done', 'failed', 'cancelled', 'completed', 'error'];
 const MAX_AGENT_STEPS = 8;
@@ -229,22 +230,49 @@ function paintMessages(col) {
     col.append(el('div', { class: 'msg', id: 'typing' }, el('div', { class: 'typing' }, el('i'), el('i'), el('i'))));
   }
 }
+function previewHtml(name, htmlContent) {
+  const d = el('dialog', { class: 'preview-dlg' },
+    el('div', { class: 'dlg-h' }, el('span', { text: name }), el('button', { class: 'ic-btn', 'aria-label': 'Close', onclick: () => d.close() }, icon('x', 'sm'))),
+    el('iframe', { class: 'html-prev', sandbox: 'allow-scripts', srcdoc: htmlContent, title: name }),
+    el('div', { class: 'dlg-f' },
+      el('button', { class: 'btn sec', onclick: () => d.close(), text: 'Close' }),
+      el('button', { class: 'btn', onclick: () => download(new Blob([htmlContent], { type: 'text/html' }), name) }, icon('download', 'sm'), 'Download ' + name)));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+function downloadCreatedFile(f) {
+  const kind = f.kind || (f.isPdf ? 'pdf' : (f.name.split('.').pop() || '').toLowerCase());
+  const base = f.name.replace(/\.[^.]+$/, '');
+  if (kind === 'pdf') return exportPdf(f.content, base);
+  if (kind === 'docx') { const { blob } = markdownToDocx(f.content, { title: base }); return download(blob, f.name); }
+  if (kind === 'doc') { const { blob } = markdownToDoc(f.content, { title: base }); return download(blob, f.name); }
+  if (kind === 'pptx' || kind === 'ppt') { const { blob } = slidesToPptx(f.content, { title: base }); return download(blob, f.name.replace(/\.ppt$/i, '.pptx')); }
+  download(new Blob([f.content], { type: f.mime || 'text/plain' }), f.name);
+}
 function renderMsg(m, isLast) {
   if (m.role === 'user') return el('div', { class: 'msg user' }, el('div', { class: 'bubble', text: m.text }));
   if (m.role === 'error') return el('div', { class: 'msg' }, el('div', { class: 'err', text: m.text }));
   if (m.role === 'task') return taskCard(m);
   const acts = el('div', { class: 'acts' },
     el('button', { title: 'Download as PDF', onclick: () => exportPdf(m.text, titleFrom(m.text)) }, icon('download', 'sm')),
+    el('button', { title: 'Download as Word (.docx)', onclick: () => { const t = titleFrom(m.text); const { blob } = markdownToDocx(m.text, { title: t }); download(blob, fileName(t).replace(/\.pdf$/, '.docx')); } }, icon('book', 'sm')),
     el('button', { title: 'Copy', onclick: () => { navigator.clipboard?.writeText(m.text).then(() => toast('Copied'), () => toast('Copy failed')); } }, icon('copy', 'sm')),
     isLast ? el('button', { title: 'Regenerate', onclick: () => regenerate(m) }, icon('refresh', 'sm')) : null,
     el('button', { title: 'Run this on my phone', onclick: () => { if (!st.phoneReady()) { toast('Set up Phone control first'); location.hash = '#/phone'; return; } runTask(st.current(), m.text.slice(0, 1500)); } }, icon('phone', 'sm')));
   const mt = titleFrom(m.text);
   const file = m.pdf ? el('div', { class: 'card filecard' }, el('div', { class: 'h' }, icon('book', 'sm'), el('span', { text: mt + '.pdf' })), el('div', { class: 'goal', text: 'PDF document ready' }),
     el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => exportPdf(m.text, mt) }, icon('download', 'sm'), 'Download PDF'))) : null;
-  const createdFiles = (m.files || []).map((f) => el('div', { class: 'card filecard' },
-    el('div', { class: 'h' }, icon('folder', 'sm'), el('span', { text: f.name })),
-    el('div', { class: 'goal', text: `${f.bytes} bytes · Ready to download` }),
-    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => f.isPdf ? exportPdf(f.content, f.name.replace(/\.pdf$/i, '')) : download(new Blob([f.content], { type: f.mime || 'text/plain' }), f.name) }, icon('download', 'sm'), 'Download ' + f.name))));
+  const createdFiles = (m.files || []).map((f) => {
+    const isHtml = f.kind === 'html' || /\.html?$/i.test(f.name);
+    const kindLabel = (f.kind || f.name.split('.').pop() || 'file').toUpperCase();
+    return el('div', { class: 'card filecard' },
+      el('div', { class: 'h' }, icon('folder', 'sm'), el('span', { text: f.name })),
+      el('div', { class: 'goal', text: `${kindLabel} · ${f.bytes} bytes · Ready` }),
+      el('div', { class: 'row' },
+        isHtml ? el('button', { class: 'btn sec', onclick: () => previewHtml(f.name, f.content) }, icon('globe', 'sm'), 'Preview Website') : null,
+        el('button', { class: 'btn', onclick: () => downloadCreatedFile(f) }, icon('download', 'sm'), 'Download ' + f.name)));
+  });
   return el('div', { class: 'msg' }, renderStepsCard(m.steps, false), md(m.text), file, ...createdFiles, acts);
 }
 

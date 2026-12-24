@@ -115,7 +115,7 @@ export function systemPrompt() {
   const s = data.settings;
   const base = s.persona === 'custom' ? (s.personaText || PERSONAS.default[1]) : (PERSONAS[s.persona] || PERSONAS.default)[1];
   const mem = data.memory.map((m) => '- ' + m.text).join('\n');
-  const note = '\n\nYou run inside the Outerspace web app. It can turn any of your answers into a downloadable PDF with one tap (the PDF button under each answer) and it has a PDF maker page. If the user asks for a PDF, write the full content in Markdown (start with a # title) and never say you cannot create PDFs.';
+  const note = '\n\nYou run inside the Outerspace web app. It can turn any of your answers into downloadable PDFs, Word documents (.docx/.doc), PowerPoint decks (.pptx), and live-preview HTML websites. If the user asks for a PDF, Word doc, PowerPoint, or HTML website, write complete, richly structured content (start documents with a # title, separate slides with ---, and write full self-contained HTML5 for websites) and never say you cannot create them.';
   return (mem ? base + '\n\nThings to remember about the user:\n' + mem : base) + note;
 }
 export const phoneReady = () => !!(data.settings.endpoint && data.settings.token);

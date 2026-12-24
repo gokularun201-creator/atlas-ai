@@ -3,7 +3,7 @@ import { uid } from './util.js';
 import { phone } from './api.js';
 
 export const AGENT_SYSTEM_PROMPT = `You are Outerspace Agent, a capable multi-step AI assistant with real tools.
-You can use tools to search the web, read live web pages, compute exact math/statistics, create downloadable files (HTML, CSV, JSON, Markdown, SVG, TXT, PDF), manage the user's memory and scheduled tasks, and run actions on a connected Android phone.
+You can use tools to search the web, read live web pages, compute exact math/statistics, create downloadable documents & websites (PDF, Word .docx/.doc, PowerPoint .pptx/.ppt, HTML, CSV, JSON, Markdown, SVG, TXT), manage the user's memory and scheduled tasks, and run actions on a connected Android phone.
 
 To call a tool, output ONLY one or more fenced blocks using this exact format (no extra commentary outside the block when calling tools):
 \`\`\`atlas_tool
@@ -17,8 +17,11 @@ Available tools:
    args: {"url": "https://example.com"}
 3. calculate — Evaluate math, trigonometry, or list stats (sum, avg, min, max, sqrt, pow, round, pi, e).
    args: {"expression": "(1250 * 0.18) + avg(10, 20, 30)"}
-4. create_file — Create a downloadable file for the user (supports .md, .txt, .html, .csv, .json, .svg, .js, .py, .css, .pdf). For .pdf, write clean Markdown in content.
-   args: {"filename": "report.csv", "content": "col1,col2\\n1,2"}
+4. create_file — Create a downloadable file or website for the user (supports .pdf, .docx, .doc, .pptx, .ppt, .html, .md, .txt, .csv, .json, .svg, .js, .py, .css).
+   - For .pdf, .docx, .doc: write rich, well-structured Markdown (# Title, executive summary, ## sections, Markdown tables, bullet lists, key takeaways).
+   - For .pptx or .ppt: write structured slide Markdown separated by --- (Slide 1 = # Title and subtitle; each following slide = ## Slide Title + 3-5 concise bullets) OR JSON {"title":"...","slides":[{"title":"...","bullets":["..."]}]}.
+   - For .html websites: write a complete, single-file responsive HTML5 + CSS + JS page (<!doctype html>, CSS custom properties, modern flexbox/grid layout, dark/light contrast, interactive JS sections, mobile-friendly, zero external CDN dependencies).
+   args: {"filename": "report.pdf", "content": "# Title\\n\\n..."}
 5. save_memory — Save an important user preference or fact to persistent memory.
    args: {"text": "User prefers concise bullet points"}
 6. list_memories — List all saved memories.
@@ -29,7 +32,8 @@ Available tools:
    args: {"tool": "atlas_run_task", "args": {"goal": "Open camera"}}
 
 Rules:
-- Use tools whenever live info, exact math, file creation, memory updates, or phone actions are needed.
+- Use tools whenever live info, exact math, file/document/website creation, memory updates, or phone actions are needed.
+- When asked to create a PDF, Word doc, PowerPoint deck, or HTML website, ALWAYS call create_file with complete, detailed, publication-ready content (never placeholders or "TODO").
 - After receiving tool results, you may call more tools or write your final clear answer (with NO \`atlas_tool\` blocks).
 - Write math in plain readable Unicode (e.g., √144 × 25 = 300), never raw LaTeX $...$ syntax.
 - Never invent tool results or URLs you did not observe.`;
@@ -177,6 +181,10 @@ const MIME_MAP = {
   html: 'text/html', htm: 'text/html', csv: 'text/csv', json: 'application/json',
   md: 'text/markdown', txt: 'text/plain', svg: 'image/svg+xml', js: 'text/javascript',
   css: 'text/css', py: 'text/x-python', xml: 'application/xml',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 const WEB_CACHE = new Map();
@@ -225,21 +233,32 @@ export async function executeTool(name, args = {}, ctx = {}) {
       return { preview: `${expr} = ${val}`, output: String(val) };
     }
     case 'create_file': {
-      const rawName = String(args.filename || args.name || args.file || 'outerspace-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'outerspace-output.txt';
+      let rawName = String(args.filename || args.name || args.file || 'outerspace-output.txt').replace(/[\\/:*?"<>|]/g, '_').trim() || 'outerspace-output.txt';
       const content = String(args.content ?? args.text ?? args.data ?? '');
-      const ext = (rawName.split('.').pop() || 'txt').toLowerCase();
+      let ext = (rawName.split('.').pop() || 'txt').toLowerCase();
+      if (ext === 'ppt') {
+        rawName = rawName.replace(/\.ppt$/i, '.pptx');
+        ext = 'pptx';
+      }
+      const kind = ext === 'pdf' ? 'pdf'
+        : ext === 'docx' ? 'docx'
+        : ext === 'doc' ? 'doc'
+        : ext === 'pptx' ? 'pptx'
+        : (ext === 'html' || ext === 'htm') ? 'html'
+        : 'text';
       const file = {
         id: uid(),
         name: rawName,
         content,
         mime: MIME_MAP[ext] || 'text/plain',
+        kind,
         isPdf: ext === 'pdf',
         bytes: new Blob([content]).size,
       };
       if (ctx.files) ctx.files.push(file);
       return {
         preview: `Created ${rawName} (${file.bytes} bytes)`,
-        output: `File "${rawName}" created (${file.bytes} bytes) and attached for user download.`,
+        output: `File "${rawName}" (${kind.toUpperCase()}, ${file.bytes} bytes) created and attached for user download.`,
       };
     }
     case 'save_memory': {
