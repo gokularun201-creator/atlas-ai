@@ -333,8 +333,19 @@ async function ask(c) {
           }
         }));
         workMsgs.push({ role: 'user', text: results.join('\n\n') + '\n\nContinue. Call another tool if needed, or provide your final answer with no atlas_tool blocks.' });
+        const onlyFileCreation = calls.length > 0 && calls.every((call) => call.tool === 'create_file' || call.tool === 'save_memory') && files.length > 0;
+        if (onlyFileCreation) {
+          finalReply = stripToolBlocks(raw) || `Created ${files.map((f) => `**${f.name}**`).join(', ')}. Use the buttons below to preview or download.`;
+          break;
+        }
         if (step === MAX_AGENT_STEPS - 1 && !cancelled) {
           finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : ''));
+        }
+      }
+      if (!files.some((f) => f.kind === 'html') && lastUser && /\b(website|web\s*page|landing\s*page|html)\b/i.test(lastUser.text)) {
+        const htmlMatch = /```html\s*([\s\S]*?)```/i.exec(finalReply) || /(<!doctype html[\s\S]*<\/html>)/i.exec(finalReply);
+        if (htmlMatch && htmlMatch[1]) {
+          await executeTool('create_file', { filename: 'index.html', content: htmlMatch[1].trim() }, { files });
         }
       }
       st.addMsg(liveChat(), {

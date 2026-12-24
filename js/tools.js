@@ -141,20 +141,34 @@ export function calcEval(expr) {
 }
 
 // ---------- Tool call parsing ----------
+function recoverCreateFile(raw) {
+  if (!/["']?tool["']?\s*:\s*["']create_file["']/i.test(raw)) return null;
+  const fnM = raw.match(/["']filename["']\s*:\s*"([^"\n]+)"/i);
+  const cKey = raw.search(/["']content["']\s*:\s*"/i);
+  if (cKey < 0) return null;
+  let rest = raw.slice(cKey).replace(/^["']content["']\s*:\s*"/i, '');
+  rest = rest.replace(/"\s*\}\s*\}?\s*$/, '');
+  const content = rest.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  return { tool: 'create_file', args: { filename: fnM ? fnM[1] : 'index.html', content } };
+}
 export function parseToolCalls(text) {
   const calls = [];
   const re = /```atlas_tool\s*([\s\S]*?)```/gi;
   let m;
   while ((m = re.exec(String(text || ''))) !== null) {
+    const raw = m[1].trim();
     try {
-      const obj = JSON.parse(m[1].trim());
+      const obj = JSON.parse(raw);
       if (obj && typeof obj.tool === 'string') {
         const rest = { ...obj };
         delete rest.tool;
         const args = obj.args && typeof obj.args === 'object' ? obj.args : rest;
         calls.push({ tool: obj.tool.trim(), args });
       }
-    } catch { /* ignore malformed block */ }
+    } catch {
+      const rec = recoverCreateFile(raw);
+      if (rec) calls.push(rec);
+    }
   }
   return calls;
 }

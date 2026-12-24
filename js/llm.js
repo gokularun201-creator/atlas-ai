@@ -23,7 +23,7 @@ const AGENT_OPENAI_TOOLS = [
   ['web_search', 'Search the web for current facts, news, docs, or URLs.', { query: { type: 'string' } }, ['query']],
   ['read_url', 'Fetch and read the text of a public https:// web page.', { url: { type: 'string' } }, ['url']],
   ['calculate', 'Evaluate math, trigonometry, or list stats.', { expression: { type: 'string' } }, ['expression']],
-  ['create_file', 'Create a downloadable file (.md, .txt, .html, .csv, .json, .svg, .pdf).', { filename: { type: 'string' }, content: { type: 'string' } }, ['filename', 'content']],
+  ['create_file', 'Create a downloadable file or website (.pdf, .docx, .doc, .pptx, .html, .md, .txt, .csv, .json, .svg, .js, .css, .py).', { filename: { type: 'string' }, content: { type: 'string' } }, ['filename', 'content']],
   ['save_memory', 'Save an important user preference or fact to persistent memory.', { text: { type: 'string' } }, ['text']],
   ['list_memories', 'List all saved memories.', {}, []],
   ['create_task', 'Save a reusable or scheduled task.', { title: { type: 'string' }, goal: { type: 'string' }, time: { type: 'string' }, days: { type: 'array', items: { type: 'number' } } }, ['title', 'goal']],
@@ -36,13 +36,13 @@ const AGENT_OPENAI_TOOLS = [
 /** msgs: [{role:'user'|'assistant', content}] -> { reply, usage:{in,out} } */
 export async function askDirect({ provider, model, apiKey, system, msgs }) {
   if (provider === 'anthropic') {
-    const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, { model, max_tokens: 2048, ...(system ? { system } : {}), messages: msgs });
+    const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, { model, max_tokens: 8192, ...(system ? { system } : {}), messages: msgs });
     return { reply: (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n'), usage: { in: j.usage?.input_tokens, out: j.usage?.output_tokens } };
   }
   if (provider === 'gemini') {
     const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': apiKey },
-      { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) });
-    return { reply: (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''), usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount } };
+      { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: 8192 } });
+    return { reply: (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join(''), usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount } };
   }
   const upstreamModel = provider === 'outerspace' && (model === 'mini-outerspace' || model === 'Outerspace Mini') ? 'qwen2.5:1.5b' : model;
   const useNativeTools = /gpt-oss/i.test(upstreamModel) && typeof system === 'string' && system.includes('atlas_tool');

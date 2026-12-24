@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
     if (provider === 'anthropic') {
       const j = await post('https://api.anthropic.com/v1/messages',
         { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-        { model, max_tokens: 2048, ...(sys ? { system: sys } : {}), messages: msgs });
+        { model, max_tokens: 8192, ...(sys ? { system: sys } : {}), messages: msgs });
       reply = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
       usage = { in: j.usage?.input_tokens, out: j.usage?.output_tokens };
     } else if (provider === 'gemini') {
@@ -55,8 +55,9 @@ module.exports = async (req, res) => {
         {
           ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}),
           contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          generationConfig: { maxOutputTokens: 8192 },
         });
-      reply = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+      reply = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
       usage = { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount };
     } else if (provider === 'openai' || PRESETS[provider] || provider === 'custom') {
       let base = PRESETS[provider] || PRESETS.openai;
