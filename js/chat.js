@@ -112,8 +112,12 @@ export function renderChat(root, openDrawer) {
     send.replaceChildren(icon('send'));
     send.disabled = !ta.value.trim();
   };
+  const syncFocus = () => root.classList.toggle('composer-focused', document.activeElement === ta || !!ta.value.trim());
+  ta.addEventListener('focus', syncFocus);
+  ta.addEventListener('blur', syncFocus);
   ta.addEventListener('input', () => {
     draft = ta.value;
+    syncFocus();
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 180) + 'px';
     ta.style.overflowY = ta.scrollHeight > 180 ? 'auto' : 'hidden';
@@ -161,7 +165,7 @@ export function renderChat(root, openDrawer) {
     el('div', { class: 'title', text: c ? c.title : 'Outerspace' }), modelChip, phoneChip,
     el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => { const cur = st.current(); if (cur) chatMenu(cur); else toast('Send a message first'); } }, icon('more')));
   root.replaceChildren(top, scroll, fileIn, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Outerspace can make mistakes. Check important information.' })));
-  paintMode(); paintSend(); paintMessages(col);
+  paintMode(); paintSend(); paintMessages(col); syncFocus();
   document.addEventListener('atlas:busy', () => { if (send.isConnected) paintSend(); });
   if (c) c.messages.filter((m) => m.role === 'task' && m.task && !TERMINAL.includes(m.task.status) && m.task.id) .forEach(pollTask);
   scroll.scrollTop = scroll.scrollHeight;
