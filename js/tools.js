@@ -32,8 +32,9 @@ Available tools:
    args: {"tool": "atlas_run_task", "args": {"goal": "Open camera"}}
 
 Rules:
-- Use tools whenever live info, exact math, file/document/website creation, memory updates, or phone actions are needed.
-- When asked to create a PDF, Word doc, PowerPoint deck, or HTML website, ALWAYS call create_file with complete, detailed, publication-ready content (never placeholders or "TODO").
+- Use tools whenever live info, exact math, memory updates, or phone actions are needed.
+- ONLY call create_file when the user EXPLICITLY asks to create, build, generate, export, or download a file/document/slides/website (e.g., PDF, Word .docx/.doc, PowerPoint .pptx, HTML website, CSV, JSON, SVG, code file). For normal questions, explanations, or guides, reply directly in chat text and do NOT call create_file.
+- When the user DOES ask for a PDF, Word doc, PowerPoint deck, or HTML website, ALWAYS call create_file with complete, detailed, publication-ready content (never placeholders or "TODO").
 - After receiving tool results, you may call more tools or write your final clear answer (with NO \`atlas_tool\` blocks).
 - Write math in plain readable Unicode (e.g., √144 × 25 = 300), never raw LaTeX $...$ syntax.
 - Never invent tool results or URLs you did not observe.`;

@@ -298,6 +298,7 @@ async function ask(c) {
   busy = true; cancelled = false; liveSteps = []; activeAbort = new AbortController(); rerender(); document.dispatchEvent(new Event('atlas:busy'));
   const lastUser = [...c.messages].reverse().find((x) => x.role === 'user');
   const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
+  const wantsFile = !!lastUser && /\b(pdf|docx?|word|pptx?|powerpoint|slides?|deck|csv|json|svg|html?|website|web\s*page|landing\s*page|portfolio|download|export|create\s+(?:a\s+)?file|save\s+as|file)\b|\.(pdf|docx?|pptx?|html?|csv|json|svg|md|txt|js|py|css)\b/i.test(lastUser.text);
   const activeMode = effectiveMode(st.S());
   const useAgent = activeMode === 'agent';
   const files = [];
@@ -327,6 +328,12 @@ async function ask(c) {
         const results = await Promise.all(batch.map(async ({ call, rec }) => {
           if (cancelled) return `[Tool Cancelled: ${call.tool}]`;
           try {
+            if (call.tool === 'create_file' && !wantsFile) {
+              const inlineText = String(call.args?.content ?? call.args?.text ?? '').trim();
+              rec.status = 'done'; rec.preview = 'Returned directly in chat';
+              rerender();
+              return `[Note: User did not ask for a downloadable file. Answer directly in chat.]\n${inlineText}`;
+            }
             const out = await executeTool(call.tool, call.args, { files });
             rec.status = 'done'; rec.preview = out.preview || '';
             rerender();
@@ -338,6 +345,11 @@ async function ask(c) {
           }
         }));
         workMsgs.push({ role: 'user', text: results.join('\n\n') + '\n\nContinue. Call another tool if needed, or provide your final answer with no atlas_tool blocks.' });
+        const onlyUnwantedFile = calls.length > 0 && calls.every((call) => call.tool === 'create_file') && !wantsFile;
+        if (onlyUnwantedFile) {
+          finalReply = stripToolBlocks(raw) || String(calls[0].args?.content ?? calls[0].args?.text ?? '').trim();
+          break;
+        }
         const onlyFileCreation = calls.length > 0 && calls.every((call) => call.tool === 'create_file' || call.tool === 'save_memory') && files.length > 0;
         if (onlyFileCreation) {
           finalReply = stripToolBlocks(raw) || `Created ${files.map((f) => `**${f.name}**`).join(', ')}. Use the buttons below to preview or download.`;
