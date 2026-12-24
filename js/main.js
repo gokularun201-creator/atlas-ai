@@ -31,6 +31,7 @@ export function goBack(fallback = '#/chat') {
 }
 function route() {
   const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
+  document.body.classList.toggle('is-welcome', h === 'welcome');
   const keep = (pageEl && h === lastRoute) ? pageEl.querySelector('.body')?.scrollTop : 0;
   lastRoute = h;
   if (pageEl) { pageEl.remove(); pageEl = null; }
