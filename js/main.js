@@ -91,3 +91,7 @@ setInterval(() => {
     if ((location.hash.replace(/^#\/?/, '') || 'chat') === 'chat') renderChat(main, openDrawer);
   }
 }, 20000);
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
