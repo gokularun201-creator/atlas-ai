@@ -6,7 +6,7 @@ import { dayKey } from './util.js';
 import { toast } from './ui.js';
 import * as auth from './auth.js';
 
-st.load(); applyTheme();
+st.load(auth.user()?.id || null); applyTheme();
 const app = $('#app');
 const drawer = el('aside', { class: 'drawer', 'aria-label': 'Chats' });
 const scrim = el('div', { class: 'scrim', hidden: true });
@@ -58,7 +58,7 @@ document.addEventListener('atlas:chat', () => { if ((location.hash.replace(/^#\/
   try { await auth.handleCallback(); } catch (e) { toast(e.message); }
   if (auth.user() && !st.S().onboarded) st.setS({ onboarded: true });
   route(); auth.start();
-  auth.onChange(() => { const h = location.hash.replace(/^#\/?/, ''); if (h === 'account' || h === 'settings') route(); });
+  auth.onChange(() => { applyTheme(); route(); });
 })();
 
 // Timed tasks: run while this tab is open and the phone is connected.

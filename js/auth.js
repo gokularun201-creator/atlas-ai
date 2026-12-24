@@ -40,19 +40,22 @@ export async function handleCallback() {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, { method: 'POST', headers: hdr(), body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.msg || 'Sign-in failed.');
-  setSession(j); emit(); return true;
+  setSession(j); st.switchAccount(session?.user?.id || null); emit(); return true;
 }
 export async function freshToken() {
   if (!session) return '';
   if (session.expires_at - 60 > Date.now() / 1000) return session.access_token;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: hdr(), body: JSON.stringify({ refresh_token: session.refresh_token }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { session = null; try { localStorage.removeItem(SKEY); } catch (e) { /* ignore */ } emit(); return ''; }
+  if (!r.ok) { session = null; try { localStorage.removeItem(SKEY); } catch (e) { /* ignore */ } st.switchAccount(null); emit(); return ''; }
   setSession(j); return session.access_token;
 }
 export async function signOut() {
-  const t = session && session.access_token; session = null; status = 'idle';
+  clearTimeout(timer);
+  const t = session && session.access_token; session = null; status = 'idle'; lastError = '';
   try { localStorage.removeItem(SKEY); } catch (e) { /* ignore */ }
+  st.switchAccount(null);
+  st.wipe();
   if (t && configured()) fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: 'POST', headers: hdr(t) }).catch(() => {});
   emit();
 }

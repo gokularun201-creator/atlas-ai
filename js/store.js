@@ -1,10 +1,14 @@
 import { uid, dayKey } from './util.js';
 
-const KEY = 'atlas.web.v2';
+const BASE_KEY = 'atlas.web.v2';
+const LEGACY_MIGRATED_KEY = 'atlas.migrated.v2';
+let activeKey = `${BASE_KEY}:anon`;
+const keyFor = (uid) => (uid ? `${BASE_KEY}:u:${uid}` : `${BASE_KEY}:anon`);
 const DEFAULTS = {
   onboarded: false, provider: 'mini', model: 'atlas-mini', apiKey: '', baseUrl: '', keys: {}, models: {}, theme: 'system', accent: 'Blue',
   persona: 'default', personaText: '', endpoint: '', token: '', accessCode: '', mode: 'auto', autoArchiveDays: 0, keepRunDetails: true,
 };
+const freshData = () => ({ settings: { ...DEFAULTS, keys: {}, models: {} }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 });
 export const PERSONAS = {
   default: ['Outerspace', 'You are Outerspace, a capable personal assistant. Be concise, accurate and practical.'],
   friendly: ['Friendly', 'You are Outerspace, a warm and friendly assistant. Keep answers short, encouraging and easy to follow.'],
@@ -29,7 +33,7 @@ export const SUGGEST = {
   custom: [],
 };
 
-let data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 };
+let data = freshData();
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 const ENUM = { theme: ['system', 'light', 'dark'], accent: ['Blue', 'Indigo', 'Purple', 'Pink', 'Teal', 'Graphite'], mode: ['auto', 'agent', 'phone', 'ask'] };
@@ -45,13 +49,37 @@ function clean(set) {
   if (set.model && !set.models[set.provider]) set.models[set.provider] = set.model;
   return set;
 }
-export function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); data = { ...data, ...d, settings: clean({ ...DEFAULTS, ...(d.settings || {}) }) }; } } catch (e) { /* empty or blocked */ }
+export function load(uid = null) {
+  activeKey = keyFor(uid);
+  data = freshData();
+  try {
+    let raw = localStorage.getItem(activeKey);
+    if (!raw && uid && !localStorage.getItem(LEGACY_MIGRATED_KEY)) {
+      const legacy = localStorage.getItem(BASE_KEY);
+      if (legacy) {
+        raw = legacy;
+        localStorage.setItem(activeKey, legacy);
+        localStorage.removeItem(BASE_KEY);
+        localStorage.setItem(LEGACY_MIGRATED_KEY, uid);
+      }
+    } else if (!uid && !localStorage.getItem(LEGACY_MIGRATED_KEY) && localStorage.getItem(BASE_KEY)) {
+      localStorage.removeItem(BASE_KEY);
+      localStorage.setItem(LEGACY_MIGRATED_KEY, 'cleared');
+    }
+    if (raw) {
+      const d = JSON.parse(raw);
+      data = { ...freshData(), ...d, settings: clean({ ...DEFAULTS, keys: {}, models: {}, ...(d.settings || {}) }) };
+    }
+  } catch (e) { /* empty or blocked */ }
   data.current = null;
   prune();
+  subs.forEach((f) => f());
+}
+export function switchAccount(uid) {
+  load(uid || null);
 }
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage full or blocked */ }
+  try { localStorage.setItem(activeKey, JSON.stringify(data)); } catch (e) { /* storage full or blocked */ }
   subs.forEach((f) => f());
 }
 export function save() { data.modified = Date.now(); persist(); }
@@ -67,7 +95,7 @@ export function applySnapshot(x) {
   persist();
 }
 export const dirty = () => data.modified > (data.syncedAt || 0);
-export function markSynced() { data.syncedAt = data.modified; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
+export function markSynced() { data.syncedAt = data.modified; try { localStorage.setItem(activeKey, JSON.stringify(data)); } catch (e) { /* ignore */ } }
 export const tomb = (id) => { data.deleted[id] = Date.now(); };
 export const S = () => data.settings;
 export const setS = (patch) => {
@@ -89,7 +117,7 @@ export function importAll(text) {
   data = { ...data, chats: d.chats || [], memory: d.memory || [], saved: d.saved || [], usage: d.usage || {}, settings: clean({ ...DEFAULTS, ...(d.settings || {}), ...keep }) };
   save();
 }
-export function wipe() { data = { settings: { ...DEFAULTS }, chats: [], memory: [], saved: [], usage: {}, current: null, deleted: {}, modified: 0, syncedAt: 0 }; save(); }
+export function wipe() { data = freshData(); save(); }
 
 // ---- chats ----
 export function newChat() { const c = { id: uid(), title: 'New chat', pinned: false, archived: false, updated: Date.now(), messages: [] }; data.chats.unshift(c); data.current = c.id; save(); return c; }
