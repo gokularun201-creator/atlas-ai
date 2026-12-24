@@ -3,11 +3,11 @@ import { promptDialog, choiceDialog } from './ui.js';
 import * as auth from './auth.js';
 import { askDirect, isDirect } from './llm.js';
 
-async function post(path, body, retried) {
+async function post(path, body, retried, signal) {
   const headers = { 'Content-Type': 'application/json' };
   if (S().accessCode) headers['x-atlas-code'] = S().accessCode;
   const tok = await auth.freshToken().catch(() => ''); if (tok) headers['x-atlas-token'] = tok;
-  const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !retried) {
     const opts = auth.configured() && !auth.user() ? [{ value: 'google', label: 'Continue with Google', cls: 'btn' }] : [];
@@ -46,24 +46,24 @@ function trimHistory(history, provider) {
   return out.reverse();
 }
 
-export async function askModel(history, extra = '') {
+export async function askModel(history, extra = '', signal = null) {
   const s = S();
   const useMini = s.provider === 'mini' || (!s.apiKey && s.provider !== 'custom');
   if (!useMini && !s.apiKey) throw new Error('No API key yet. Open Settings → Model and add one.');
   if (!useMini && !s.model) throw new Error('No model set. Open Settings → Model.');
   const messages = trimHistory(history, useMini ? 'mini' : s.provider);
-  const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages });
+  const sys = systemPrompt() + (extra ? '\n\n' + extra : ''); const viaServer = () => post('/api/chat', { provider: s.provider, model: s.model, apiKey: s.apiKey, baseUrl: s.baseUrl, system: sys, messages }, false, signal);
   let j;
   if (useMini) {
     // Outerspace Mini: free small model on the site's own key. No key needed; signed-in users get a higher limit.
-    j = await post('/api/mini', { system: sys, messages });
+    j = await post('/api/mini', { system: sys, messages }, false, signal);
   } else try {
     if (isDirect(s.provider)) {
       // Built-in providers are called straight from the browser: no sign-in needed and the key never touches our server.
-      try { j = await askDirect({ provider: s.provider, model: s.model, apiKey: s.apiKey, system: sys, msgs: messages }); }
-      catch (e) { if (!e.network) throw e; j = await viaServer(); } // blocked by a network or extension: fall back to the server
+      try { j = await askDirect({ provider: s.provider, model: s.model, apiKey: s.apiKey, system: sys, msgs: messages, signal }); }
+      catch (e) { if (e.aborted || e.name === 'AbortError' || !e.network) throw e; j = await viaServer(); } // blocked by a network or extension: fall back to the server
     } else j = await viaServer();
-  } catch (e) { throw new Error(explain(e.message)); }
+  } catch (e) { if (e.aborted || e.name === 'AbortError') throw e; throw new Error(explain(e.message)); }
   const chars = (t) => Math.ceil(String(t || '').length / 4);
   if (j.usage && (j.usage.in || j.usage.out)) addUsage(j.usage.in, j.usage.out, false);
   else addUsage(chars(systemPrompt()) + messages.reduce((n, m) => n + chars(m.content), 0), chars(j.reply), true);

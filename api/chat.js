@@ -55,7 +55,7 @@ module.exports = async (req, res) => {
         {
           ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}),
           contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-          generationConfig: { maxOutputTokens: 8192 },
+          generationConfig: { maxOutputTokens: 8192, ...(/^gemini-3/i.test(model) ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
         });
       reply = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
       usage = { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount };

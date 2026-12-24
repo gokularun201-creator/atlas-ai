@@ -19,7 +19,7 @@ export const IDEAS = [
 const TERMINAL = ['done', 'failed', 'cancelled', 'completed', 'error'];
 const MAX_AGENT_STEPS = 8;
 const cards = new Map(); const polling = new Set();
-let busy = false, cancelled = false, draft = '', liveSteps = [];
+let busy = false, cancelled = false, draft = '', liveSteps = [], activeAbort = null;
 
 // ================= drawer =================
 export function renderDrawer(root, closeDrawer) {
@@ -121,7 +121,12 @@ export function renderChat(root, openDrawer) {
   });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) doSend(); } });
   const doSend = () => {
-    if (busy) { cancelled = true; toast('Stopping…'); return; }
+    if (busy) {
+      cancelled = true;
+      if (activeAbort) activeAbort.abort();
+      toast('Stopped');
+      return;
+    }
     const t = ta.value.trim(); if (!t) return;
     ta.value = ''; draft = ''; ta.style.height = 'auto'; ta.style.overflowY = 'hidden'; paintSend(); submit(t);
   };
@@ -290,7 +295,7 @@ export async function submit(text) {
   await ask(c);
 }
 async function ask(c) {
-  busy = true; cancelled = false; liveSteps = []; rerender(); document.dispatchEvent(new Event('atlas:busy'));
+  busy = true; cancelled = false; liveSteps = []; activeAbort = new AbortController(); rerender(); document.dispatchEvent(new Event('atlas:busy'));
   const lastUser = [...c.messages].reverse().find((x) => x.role === 'user');
   const wantsPdf = !!lastUser && /\bpdf\b/i.test(lastUser.text);
   const activeMode = effectiveMode(st.S());
@@ -299,7 +304,7 @@ async function ask(c) {
   try {
     const liveChat = () => (c && c.id && st.getChat(c.id)) || c;
     if (!useAgent) {
-      const reply = await askModel(liveChat().messages, wantsPdf ? PDF_REQUEST_HINT : '');
+      const reply = await askModel(liveChat().messages, wantsPdf ? PDF_REQUEST_HINT : '', activeAbort.signal);
       st.addMsg(liveChat(), { role: 'assistant', text: reply, ...(wantsPdf ? { pdf: true } : {}) });
     } else {
       const extra = AGENT_SYSTEM_PROMPT + (wantsPdf ? '\n\n' + PDF_REQUEST_HINT : '');
@@ -307,7 +312,7 @@ async function ask(c) {
       let finalReply = '';
       for (let step = 0; step < MAX_AGENT_STEPS; step++) {
         if (cancelled) { finalReply = stripToolBlocks(finalReply) || 'Stopped by user.'; break; }
-        const raw = await askModel(workMsgs, extra);
+        const raw = await askModel(workMsgs, extra, activeAbort.signal);
         if (cancelled) { finalReply = stripToolBlocks(raw) || 'Stopped by user.'; break; }
         const calls = parseToolCalls(raw);
         if (!calls.length) { finalReply = stripToolBlocks(raw) || raw; break; }
@@ -339,7 +344,7 @@ async function ask(c) {
           break;
         }
         if (step === MAX_AGENT_STEPS - 1 && !cancelled) {
-          finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : ''));
+          finalReply = stripToolBlocks(await askModel(workMsgs, wantsPdf ? PDF_REQUEST_HINT : '', activeAbort.signal));
         }
       }
       if (!files.some((f) => f.kind === 'html') && lastUser && /\b(website|web\s*page|landing\s*page|html)\b/i.test(lastUser.text)) {
@@ -356,8 +361,12 @@ async function ask(c) {
         ...(wantsPdf && !files.some((f) => f.isPdf) ? { pdf: true } : {}),
       });
     }
-  } catch (e) { st.addMsg((c && c.id && st.getChat(c.id)) || c, { role: 'error', text: e.message }); }
-  busy = false; cancelled = false; liveSteps = [];
+  } catch (e) {
+    const tgt = (c && c.id && st.getChat(c.id)) || c;
+    if (cancelled || e.aborted || e.name === 'AbortError') st.addMsg(tgt, { role: 'assistant', text: 'Stopped by user.' });
+    else st.addMsg(tgt, { role: 'error', text: e.message });
+  }
+  activeAbort = null; busy = false; cancelled = false; liveSteps = [];
   if (st.current()?.id === c.id) rerender();
   document.dispatchEvent(new Event('atlas:busy'));
 }
