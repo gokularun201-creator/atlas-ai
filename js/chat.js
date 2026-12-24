@@ -160,9 +160,27 @@ export function renderChat(root, openDrawer) {
   const s = st.S();
   const modelChip = el('button', { class: 'chip', title: 'Switch model', onclick: () => quickModelMenu(modelChip) }, icon('cpu', 'sm'), el('span', { text: modelLabel(s) }));
   const phoneChip = el('button', { class: 'chip', title: 'Phone control', onclick: () => { location.hash = '#/phone'; } }, el('i', { class: 'dot ' + (st.phoneReady() ? 'ok' : '') }), el('span', { text: st.phoneReady() ? 'Phone' : 'No phone' }));
+  const fsBtn = el('button', {
+    class: 'ic-btn fs-btn',
+    title: 'Fullscreen',
+    'aria-label': 'Toggle fullscreen',
+    onclick: async () => {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch { toast('Fullscreen not available'); }
+    },
+  }, icon(document.fullscreenElement ? 'minimize' : 'maximize', 'sm'));
+  const paintFs = () => {
+    if (!fsBtn.isConnected) return;
+    const isFs = !!document.fullscreenElement;
+    fsBtn.title = isFs ? 'Exit fullscreen' : 'Fullscreen';
+    fsBtn.replaceChildren(icon(isFs ? 'minimize' : 'maximize', 'sm'));
+  };
+  document.addEventListener('fullscreenchange', paintFs);
   const top = el('div', { class: 'topbar' },
     el('button', { class: 'ic-btn only-narrow', title: 'Chats', 'aria-label': 'Chats', onclick: openDrawer }, icon('menu')),
-    el('div', { class: 'title', text: c ? c.title : 'Outerspace' }), modelChip, phoneChip,
+    el('div', { class: 'title', text: c ? c.title : 'Outerspace' }), modelChip, phoneChip, fsBtn,
     el('button', { class: 'ic-btn', title: 'Chat options', 'aria-label': 'Chat options', onclick: () => { const cur = st.current(); if (cur) chatMenu(cur); else toast('Send a message first'); } }, icon('more')));
   root.replaceChildren(top, scroll, fileIn, el('div', { class: 'composer-wrap' }, el('div', { class: 'composer' }, plus, ta, modeBtn, send), el('div', { class: 'hint', text: 'Outerspace can make mistakes. Check important information.' })));
   paintMode(); paintSend(); paintMessages(col); syncFocus();

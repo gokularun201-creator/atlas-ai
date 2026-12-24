@@ -48,6 +48,7 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 svg.i.sm { width: 18px; height: 18px; }
 .ic-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--ink); }
 .ic-btn:hover { background: var(--fill); }
+.ic-btn.fs-btn { width: 34px; height: 34px; color: var(--ink2); }
 
 /* ---------- shell ---------- */
 #app { height: 100%; display: flex; position: relative; overflow: hidden; }
