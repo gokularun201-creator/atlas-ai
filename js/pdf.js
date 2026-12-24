@@ -176,8 +176,10 @@ export async function markdownToPdf(markdown, { title = 'Document' } = {}) {
 }
 export const fileName = (t) => (String(t || 'outerspace').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'outerspace') + '.pdf';
 export function download(blob, name) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.rel = 'noopener'; document.body.append(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 export const titleFrom = (md) => { const h = /^#{1,3}\s+(.+)$/m.exec(md || ''); return (h ? h[1] : String(md || '').replace(/[#*`>_-]/g, '').trim().split(/\n/)[0]).slice(0, 60) || 'Outerspace answer'; };
 export function chatMarkdown(chat) {

@@ -141,6 +141,58 @@ export function calcEval(expr) {
 }
 
 // ---------- Tool call parsing ----------
+function findAtlasToolBlocks(text) {
+  const src = String(text || '');
+  const blocks = [];
+  const openRe = /```atlas_tool[ \t]*\r?\n/gi;
+  let m;
+  while ((m = openRe.exec(src)) !== null) {
+    const start = m.index;
+    const bodyStart = m.index + m[0].length;
+    const braceAt = src.indexOf('{', bodyStart);
+    let end = -1;
+    let inner = '';
+    if (braceAt >= 0) {
+      let depth = 0, inStr = false, esc = false;
+      for (let i = braceAt; i < src.length; i++) {
+        const ch = src[i];
+        if (esc) { esc = false; continue; }
+        if (inStr) {
+          if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === '"') inStr = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) {
+            inner = src.slice(braceAt, i + 1);
+            const tail = src.slice(i + 1);
+            const closeM = tail.match(/^[ \t]*\r?\n?```/);
+            end = i + 1 + (closeM ? closeM[0].length : 0);
+            break;
+          }
+        }
+      }
+    }
+    if (end < 0) {
+      const rest = src.slice(bodyStart);
+      const closeLine = rest.match(/\r?\n```(?=[ \t]*(?:\r?\n|$))/);
+      if (closeLine) {
+        inner = rest.slice(0, closeLine.index).trim();
+        end = bodyStart + closeLine.index + closeLine[0].length;
+      } else {
+        inner = rest.trim();
+        end = src.length;
+      }
+    }
+    blocks.push({ start, end, inner });
+    openRe.lastIndex = Math.max(end, bodyStart);
+  }
+  return blocks;
+}
+
 function recoverCreateFile(raw) {
   if (!/["']?tool["']?\s*:\s*["']create_file["']/i.test(raw)) return null;
   const fnM = raw.match(/["']filename["']\s*:\s*"([^"\n]+)"/i);
@@ -151,12 +203,11 @@ function recoverCreateFile(raw) {
   const content = rest.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
   return { tool: 'create_file', args: { filename: fnM ? fnM[1] : 'index.html', content } };
 }
+
 export function parseToolCalls(text) {
   const calls = [];
-  const re = /```atlas_tool\s*([\s\S]*?)```/gi;
-  let m;
-  while ((m = re.exec(String(text || ''))) !== null) {
-    const raw = m[1].trim();
+  for (const b of findAtlasToolBlocks(text)) {
+    const raw = b.inner.trim();
     try {
       const obj = JSON.parse(raw);
       if (obj && typeof obj.tool === 'string') {
@@ -174,7 +225,16 @@ export function parseToolCalls(text) {
 }
 
 export function stripToolBlocks(text) {
-  return String(text || '').replace(/```atlas_tool[\s\S]*?```/gi, '').trim();
+  const src = String(text || '');
+  const blocks = findAtlasToolBlocks(src);
+  if (!blocks.length) return src.trim();
+  let out = '', pos = 0;
+  for (const b of blocks) {
+    out += src.slice(pos, b.start);
+    pos = b.end;
+  }
+  out += src.slice(pos);
+  return out.trim();
 }
 
 export function toolSummary(name, args = {}) {

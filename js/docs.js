@@ -122,7 +122,7 @@ export function markdownToDocx(markdown, { title } = {}) {
           const shd = isHead ? '<w:shd w:val="clear" w:color="auto" w:fill="E9EEF8"/>' : '';
           return `<w:tc><w:tcPr>${shd}</w:tcPr>${wPara(wRuns(cell, { bold: isHead, size: 20 }), '<w:spacing w:after="40"/>')}</w:tc>`;
         }).join('');
-        return `<w:tr>${trsHeader(trs, isHead)}${tcs}</w:tr>`;
+        return `<w:tr>${trsHeader(isHead)}${tcs}</w:tr>`;
       }).join('');
       body.push(`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="CFD2D9"/><w:left w:val="single" w:sz="4" w:color="CFD2D9"/><w:bottom w:val="single" w:sz="4" w:color="CFD2D9"/><w:right w:val="single" w:sz="4" w:color="CFD2D9"/><w:insideH w:val="single" w:sz="4" w:color="CFD2D9"/><w:insideV w:val="single" w:sz="4" w:color="CFD2D9"/></w:tblBorders></w:tblPr>${trs}</w:tbl>`);
     }
@@ -144,7 +144,7 @@ export function markdownToDocx(markdown, { title } = {}) {
   return { blob: new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), title: docTitle };
 }
 
-function trsHeader(_trs, isHead) {
+function trsHeader(isHead) {
   return isHead ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
 }
 

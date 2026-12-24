@@ -58,9 +58,9 @@ export function renderDrawer(root, closeDrawer) {
       el('button', { class: 'd-row', onclick: go('#/settings') }, icon('sliders', 'sm'), el('span', { class: 't', text: 'Settings' }))));
   paint(); return paint;
 }
-export async function exportPdf(markdown, title) {
+export async function exportPdf(markdown, title, exactName) {
   toast('Creating PDF…');
-  try { const r = await markdownToPdf(markdown, { title }); download(r.blob, fileName(r.title)); toast(`PDF ready · ${r.pages} page${r.pages > 1 ? 's' : ''}`); }
+  try { const r = await markdownToPdf(markdown, { title }); download(r.blob, exactName || fileName(r.title)); toast(`PDF ready · ${r.pages} page${r.pages > 1 ? 's' : ''}`); }
   catch (e) { toast('Could not create the PDF: ' + e.message); }
 }
 function chatMenu(c) {
@@ -244,7 +244,7 @@ function previewHtml(name, htmlContent) {
 function downloadCreatedFile(f) {
   const kind = f.kind || (f.isPdf ? 'pdf' : (f.name.split('.').pop() || '').toLowerCase());
   const base = f.name.replace(/\.[^.]+$/, '');
-  if (kind === 'pdf') return exportPdf(f.content, base);
+  if (kind === 'pdf') return exportPdf(f.content, base, f.name);
   if (kind === 'docx') { const { blob } = markdownToDocx(f.content, { title: base }); return download(blob, f.name); }
   if (kind === 'doc') { const { blob } = markdownToDoc(f.content, { title: base }); return download(blob, f.name); }
   if (kind === 'pptx' || kind === 'ppt') { const { blob } = slidesToPptx(f.content, { title: base }); return download(blob, f.name.replace(/\.ppt$/i, '.pptx')); }

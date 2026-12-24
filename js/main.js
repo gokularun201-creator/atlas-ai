@@ -19,6 +19,7 @@ const paintDrawer = renderDrawer(drawer, closeDrawer);
 st.subscribe(paintDrawer);
 
 let pageEl = null;
+let lastRoute = '';
 const navStack = [];
 export function goBack(fallback = '#/chat') {
   if (navStack.length > 1) {
@@ -29,8 +30,9 @@ export function goBack(fallback = '#/chat') {
   location.hash = fallback;
 }
 function route() {
-  const keep = pageEl ? pageEl.querySelector('.body')?.scrollTop : 0;
   const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
+  const keep = (pageEl && h === lastRoute) ? pageEl.querySelector('.body')?.scrollTop : 0;
+  lastRoute = h;
   if (pageEl) { pageEl.remove(); pageEl = null; }
   if (!st.S().onboarded && h === 'chat') { location.hash = '#/welcome'; return; }
   if (h === 'chat') {
@@ -43,7 +45,7 @@ function route() {
   }
   const p = renderPage(h, openDrawer);
   if (!p) { location.hash = '#/chat'; return; }
-  pageEl = p; app.append(p); if (keep) { const b = p.querySelector('.body'); if (b) b.scrollTop = keep; }
+  pageEl = p; app.append(p); const b = p.querySelector('.body'); if (b) b.scrollTop = keep || 0;
 }
 window.addEventListener('hashchange', route);
 document.addEventListener('atlas:refresh', route);

@@ -128,7 +128,7 @@ function guideCard(p, opts = {}) {
   return el('div', { class: 'group guide' },
     el('div', { class: 'rowi' }, el('span', { class: 'tx' }, g.name, el('small', { text: g.best })), el('span', { class: 'pill ' + (g.tag === 'Free tier' ? 'ok' : g.tag === 'Paid' ? 'warn' : ''), text: g.tag })),
     el('ol', { class: 'steps' }, g.steps.map((s) => el('li', { text: s })),
-      el('li', { text: 'Come back to Outerspace, paste the key into “API key”, tap Save, then tap “Test model”.' })),
+      p !== 'mini' ? el('li', { text: 'Come back to Outerspace, paste the key into “API key”, tap Save, then tap “Test model”.' }) : null),
     el('div', { class: 'note', text: 'Key format: ' + g.fmt + (g.model ? ' · Suggested model: ' + g.model : '') }),
     g.note ? el('div', { class: 'note', text: g.note }) : null,
     el('div', { class: 'row' }, g.url ? el('a', { class: 'btn', href: g.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe', 'sm'), g.open) : null,
@@ -207,7 +207,7 @@ function keyHelpPage() {
 function phonePage() {
   const s = st.S(); const out = el('div', { class: 'note', role: 'status' }); const list = el('pre', { class: 'note', style: null });
   const ep = el('input', { value: s.endpoint, placeholder: 'https://your-phone.ts.net/mcp', autocomplete: 'off', spellcheck: 'false' });
-  const tk = el('input', { type: 'password', value: s.token, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste token from Atlas Android app' });
+  const tk = el('input', { type: 'password', value: s.token, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste token from Outerspace Android app' });
   const eye = el('button', { class: 'ic-btn', type: 'button', title: 'Show or hide token', 'aria-label': 'Show or hide token', onclick: () => { tk.type = tk.type === 'password' ? 'text' : 'password'; } }, icon('eye', 'sm'));
   const tkF = el('label', { class: 'field keyrow' }, el('span', { text: 'Token' }), el('div', { class: 'keyline' }, tk, eye));
   const epHint = el('div', { class: 'note hintline', role: 'status' });
@@ -252,15 +252,15 @@ function phonePage() {
     el('div', { class: 'group guide' },
       el('div', { class: 'rowi' }, el('span', { class: 'tx' }, 'Connect your Android phone', el('small', { text: 'Let Outerspace open apps, tap, type, take photos, and run scheduled tasks on your phone.' })), statusPill),
       el('ol', { class: 'steps' },
-        el('li', {}, 'Install the ', el('a', { href: '#/about', text: 'Atlas Android app' }), ' (Android 11+) and turn on Accessibility permission when prompted.'),
-        el('li', { text: 'On your phone, open Atlas → Settings → Advanced → Connect a computer → MCP → Remote, and copy the Token.' }),
-        el('li', { text: 'Expose your phone’s MCP port over a public https:// address (using Tailscale Funnel, Cloudflare Tunnel, or Atlas Gateway).' }),
+        el('li', {}, 'Install the ', el('a', { href: '#/about', text: 'Outerspace Android app' }), ' (Android 11+) and turn on Accessibility permission when prompted.'),
+        el('li', { text: 'On your phone, open Outerspace → Settings → Advanced → Connect a computer → MCP → Remote, and copy the Token.' }),
+        el('li', { text: 'Expose your phone’s MCP port over a public https:// address (using Tailscale Funnel, Cloudflare Tunnel, or Outerspace Gateway).' }),
         el('li', { text: 'Paste the public https://.../mcp URL and Token below, tap Save, then tap Test connection.' }))),
     group('Step 1 · Connection details', field('MCP endpoint (https://.../mcp)', ep), tkF), epHint,
     el('div', { class: 'row', style: null }, saveBtn, test, recent, disconnect), out, list,
     group('Step 2 · Where chat messages go', seg([['auto', 'Automatic'], ['agent', 'Agent (tools)'], ['phone', 'Phone'], ['ask', 'AI chat']], s.mode, (v) => { st.setS({ mode: v }); refresh(); }),
       note('Automatic uses Phone when connected, or Agent mode when no phone is connected.')),
-    group('Get the app', link('download', 'Download Atlas APK', '', '#/about', 'Android 11+ · free · open source')),
+    group('Get the app', link('download', 'Download Outerspace APK', '', '#/about', 'Android 11+ · free · open source')),
     el('div', { class: 'group-title', text: 'What you can ask once connected' }),
     el('div', { class: 'group' },
       el('div', { class: 'rowi' }, el('span', { class: 'tx' }, '“Open the camera and take a photo”')),
@@ -269,8 +269,8 @@ function phonePage() {
     el('div', { class: 'group-title', text: 'Troubleshooting & FAQ' }),
     el('div', { class: 'group' },
       faq('Why can’t I use 192.168.x.x or localhost?', 'This website runs on the internet, not on your local Wi-Fi. A public https:// tunnel (like Tailscale Funnel or Cloudflare Tunnel) securely forwards requests to your phone.'),
-      faq('“The endpoint rejected the token”', 'Make sure you copied the exact Token from Atlas Android → Settings → Advanced → Connect a computer → MCP → Remote with no extra spaces.'),
-      faq('“Could not reach the endpoint”', 'Check that Remote MCP is turned ON in the Atlas Android app, your tunnel is running, and the URL ends with /mcp.'),
+      faq('“The endpoint rejected the token”', 'Make sure you copied the exact Token from Outerspace Android → Settings → Advanced → Connect a computer → MCP → Remote with no extra spaces.'),
+      faq('“Could not reach the endpoint”', 'Check that Remote MCP is turned ON in the Outerspace Android app, your tunnel is running, and the URL ends with /mcp.'),
       faq('“Sign in required” or 401 error', 'Phone commands go through this site’s secure proxy. Sign in with Google under Settings → Account, or enter an access code under Settings → Access & advanced.')));
 }
 function personaPage() {
@@ -351,7 +351,7 @@ function aboutPage() {
       link('sparkle', 'View welcome showcase', '', '#/welcome'),
       el('a', { class: 'rowi', href: REPO + '/releases/latest', target: '_blank', rel: 'noopener' }, el('span', { class: 'lead' }, icon('download')), el('span', { class: 'tx' }, 'Download the Android app', el('small', { text: 'Latest APK on GitHub' }))),
       el('a', { class: 'rowi', href: REPO, target: '_blank', rel: 'noopener' }, el('span', { class: 'lead' }, icon('book')), el('span', { class: 'tx', text: 'Source code' }))),
-    note('The Atlas Android app is a renamed fork of the open-source Mika project by wangzan101, released under the Apache License 2.0. All credit for the original work goes to its author.'),
+    note('The Outerspace Android app is a renamed fork of the open-source Mika project by wangzan101, released under the Apache License 2.0. All credit for the original work goes to its author.'),
     group('', el('a', { class: 'rowi', href: 'https://github.com/wangzan101/Mika', target: '_blank', rel: 'noopener' }, el('span', { class: 'tx', text: 'Original project: Mika' }), el('span', { class: 'chev' }, icon('chevR', 'sm')))));
 }
 const legal = () => el('div', { class: 'note' }, el('a', { href: '/privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }), ' · ', el('a', { href: '/terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }));
