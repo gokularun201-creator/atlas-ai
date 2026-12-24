@@ -26,7 +26,7 @@ export async function signInGoogle() {
   try { localStorage.setItem(PKCE, verifier); } catch (e) { throw new Error('Browser storage is blocked, so sign-in cannot continue.'); }
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const redirect = encodeURIComponent(location.origin + '/');
-  location.assign(`${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${redirect}&code_challenge=${challenge}&code_challenge_method=s256`);
+  location.assign(`${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${redirect}&code_challenge=${challenge}&code_challenge_method=s256&prompt=select_account`);
 }
 /** Call once on page load. Returns true if a sign-in callback was handled. */
 export async function handleCallback() {
