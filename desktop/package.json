@@ -20,9 +20,16 @@
     "win": {
       "target": [
         "nsis",
-        "portable"
+        "portable",
+        "appx"
       ],
       "icon": "icon.png"
+    },
+    "appx": {
+      "identityName": "Outerspace.AIAgent",
+      "publisher": "CN=3a54a224-05dd-42aa-85bd-3f3c1478fdca",
+      "publisherDisplayName": "Outerspace AI Agent",
+      "applicationId": "OuterspaceAIAgent"
     },
     "nsis": {
       "oneClick": false,
