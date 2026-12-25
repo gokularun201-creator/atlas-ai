@@ -40,6 +40,8 @@ module.exports = async (req, res) => {
         lastStatus = r.status;
         if (r.ok) {
           const j = await r.json(); const parts = j.candidates?.[0]?.content?.parts || []; let reply = parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+          // An empty, non-blocked answer is usually a one-off: try the next key or model.
+          if (!reply && !j.promptFeedback?.blockReason && j.candidates?.[0]?.finishReason !== 'SAFETY') { console.warn('mini empty', model, j.candidates?.[0]?.finishReason); lastStatus = r.status; continue; }
           if (!reply) reply = j.promptFeedback?.blockReason || j.candidates?.[0]?.finishReason === 'SAFETY' ? 'I can’t help with that request.' : '(No answer came back. Please try again.)';
           return res.status(200).json({ reply, usage: { in: j.usageMetadata?.promptTokenCount, out: j.usageMetadata?.candidatesTokenCount }, model: 'atlas-mini' });
         }
