@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
   const msgs = body.messages.slice(-14).map((m) => ({ role: m && m.role === 'assistant' ? 'model' : 'user', parts: [{ text: clip(m && m.content, 4000) }] })).filter((m) => m.parts[0].text.trim());
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'The last message must come from the user.' });
   if (msgs.reduce((n, m) => n + m.parts[0].text.length, 0) > 24000) return res.status(413).json({ error: 'The conversation is too long for Outerspace Mini. Start a new chat.' });
-  const payload = JSON.stringify({ systemInstruction: { parts: [{ text: PREFACE + clip(body.system, 3000) }] }, contents: msgs, generationConfig: { maxOutputTokens: 1024, temperature: 0.7 } });
+  const payload = JSON.stringify({ systemInstruction: { parts: [{ text: PREFACE + clip(body.system, 12000) }] }, contents: msgs, generationConfig: { maxOutputTokens: 1024, temperature: 0.7 } });
 
   const start = Math.floor(Math.random() * keys.length); let lastStatus = 0;
   for (const model of models) {
