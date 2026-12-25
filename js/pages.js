@@ -52,8 +52,8 @@ function welcome(openDrawer) {
         el('h1', { text: 'Your AI Agent That Actually Gets Things Done' }),
         el('p', { text: 'Search the live web, read pages, compute exact math, create downloadable PDFs & CSVs, remember your preferences, and automate your Android phone—all from one fast web app.' })),
       el('div', { class: 'row mkt-cta' },
-        el('button', { class: 'btn', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/settings/model'; }, text: 'Start Free in 60s' }),
-        el('button', { class: 'btn sec', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/chat'; }, text: 'Explore Chat' }),
+        auth.configured() && !auth.user() ? null : el('button', { class: 'btn', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/settings/model'; }, text: 'Start Free in 60s' }),
+        auth.configured() && !auth.user() ? null : el('button', { class: 'btn sec', onclick: () => { st.setS({ onboarded: true }); location.hash = '#/chat'; }, text: 'Explore Chat' }),
         el('button', { class: 'btn sec', onclick: shareOuterspace }, icon('globe', 'sm'), 'Share Outerspace')),
       googleBtn(),
       el('div', { class: 'mkt-stats' },
@@ -73,8 +73,8 @@ function welcome(openDrawer) {
       el('div', { class: 'group' },
         step(1, 'Pick a free AI key', 'Choose Google Gemini, OpenRouter, or Groq—our built-in guide gets you a free key in under 2 minutes.'),
         step(2, 'Ask Outerspace anything', 'Watch Outerspace search the web, calculate numbers, attach files, or draft PDFs step-by-step.'),
-        step(3, 'Keep your data private', 'Your API keys stay in your browser only. Sign in with Google anytime to sync chats across devices.')),
-      note('Ready to try it? Tap “Start Free in 60s” above—no credit card required.'))));
+        step(3, 'Keep your data private', 'Your API keys stay in your browser only. Your chats sync across devices with your Google account.')),
+      note(auth.user() ? 'Ready to try it? Tap “Start Free in 60s” above—no credit card required.' : 'Sign in with Google above to start.'))));
 }
 function settings() {
   const s = st.S();

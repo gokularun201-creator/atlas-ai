@@ -31,6 +31,8 @@ export function goBack(fallback = '#/chat') {
 }
 function route() {
   const h = (location.hash.replace(/^#\/?/, '') || 'chat').replace(/\/$/, '');
+  // Signed-out visitors only get the welcome page, which holds the sign-in button.
+  if (auth.configured() && !auth.user() && h !== 'welcome') { location.hash = '#/welcome'; return; }
   document.body.classList.toggle('is-welcome', h === 'welcome');
   const keep = (pageEl && h === lastRoute) ? pageEl.querySelector('.body')?.scrollTop : 0;
   lastRoute = h;
