@@ -1,0 +1,76 @@
+// Extra agent tools: free public APIs and browser built-ins, no API keys.
+const S = { type: 'string' };
+const N = { type: 'number' };
+const need = (v, name) => { const s = String(v ?? '').trim(); if (!s) throw new Error(`${name} is required`); return s; };
+async function get(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error(r.status === 404 ? 'Not found' : `Request failed (${r.status})`);
+  return r.json();
+}
+const done = (output) => ({ preview: output.split('\n')[0].slice(0, 90), output });
+
+export const EXTRA_TOOLS = [
+  ['current_time', 'Current date and time, optionally in an IANA timezone.', { timezone: S }, []],
+  ['weather', 'Current weather and 3-day forecast for a city.', { city: S }, ['city']],
+  ['convert_currency', 'Convert money using 3-letter currency codes.', { amount: N, from: S, to: S }, ['amount', 'from', 'to']],
+  ['wikipedia', 'Short encyclopedia summary of a topic.', { topic: S }, ['topic']],
+  ['define_word', 'English dictionary definition.', { word: S }, ['word']],
+  ['hash_text', 'Hash text with SHA-1, SHA-256, SHA-384 or SHA-512.', { text: S, algorithm: S }, ['text']],
+  ['encode_text', 'base64 or url encode/decode.', { text: S, mode: { type: 'string', enum: ['base64_encode', 'base64_decode', 'url_encode', 'url_decode'] } }, ['text', 'mode']],
+  ['generate_password', 'Generate a strong random password.', { length: N }, []],
+];
+export const EXTRA_PROMPT = '\n\nMore tools (same call format):\n' + EXTRA_TOOLS.map(([n, d, p]) => `- ${n}: ${d} args: ${Object.keys(p).join(', ') || 'none'}`).join('\n');
+
+const RUN = {
+  async current_time({ timezone }) {
+    const tz = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return `${new Date().toLocaleString('en-GB', { timeZone: tz, dateStyle: 'full', timeStyle: 'long' })} (${tz})`;
+  },
+  async weather({ city }) {
+    const g = await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(need(city, 'city'))}`);
+    const p = g.results?.[0]; if (!p) throw new Error('City not found');
+    const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto`);
+    const c = w.current, d = w.daily;
+    return [`${p.name}, ${p.country}: ${c.temperature_2m}°C, humidity ${c.relative_humidity_2m}%, wind ${c.wind_speed_10m} km/h`,
+      ...d.time.map((t, i) => `${t}: ${d.temperature_2m_min[i]} to ${d.temperature_2m_max[i]}°C, rain ${d.precipitation_probability_max[i]}%`)].join('\n');
+  },
+  async convert_currency({ amount, from, to }) {
+    const a = Number(amount); if (!Number.isFinite(a)) throw new Error('amount must be a number');
+    const f = need(from, 'from').toUpperCase(), t = need(to, 'to').toUpperCase();
+    const j = await get(`https://open.er-api.com/v6/latest/${encodeURIComponent(f)}`);
+    const rate = j.rates?.[t]; if (!rate) throw new Error('Unknown currency code');
+    return `${a} ${f} = ${(a * rate).toFixed(2)} ${t} (rate ${rate}, updated ${j.time_last_update_utc}, source: open.er-api.com)`;
+  },
+  async wikipedia({ topic }) {
+    const j = await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(need(topic, 'topic').replace(/ /g, '_'))}`);
+    return `${j.title}: ${j.extract}\n${j.content_urls?.desktop?.page || ''}`;
+  },
+  async define_word({ word }) {
+    const j = await get(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(need(word, 'word'))}`);
+    return j[0].meanings.slice(0, 3).map((m) => `${m.partOfSpeech}: ${m.definitions[0].definition}`).join('\n');
+  },
+  async hash_text({ text, algorithm }) {
+    const alg = String(algorithm || 'SHA-256').toUpperCase().replace(/^SHA-?/, 'SHA-');
+    const buf = await crypto.subtle.digest(alg, new TextEncoder().encode(need(text, 'text')));
+    return `${alg}: ${[...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  },
+  async encode_text({ text, mode }) {
+    const s = need(text, 'text');
+    if (mode === 'base64_encode') return btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+    if (mode === 'base64_decode') return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+    if (mode === 'url_encode') return encodeURIComponent(s);
+    if (mode === 'url_decode') return decodeURIComponent(s);
+    throw new Error('Unknown mode');
+  },
+  async generate_password({ length }) {
+    const n = Math.min(64, Math.max(8, Math.floor(Number(length) || 16)));
+    const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_';
+    const limit = 256 - (256 % set.length); let out = '';
+    while (out.length < n) { const [b] = crypto.getRandomValues(new Uint8Array(1)); if (b < limit) out += set[b % set.length]; }
+    return out;
+  },
+};
+export async function runExtra(name, args) {
+  if (!Object.hasOwn(RUN, name)) throw new Error(`Unknown tool: ${name}`);
+  return done(await RUN[name](args || {}));
+}

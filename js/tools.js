@@ -1,3 +1,4 @@
+import { EXTRA_PROMPT, runExtra } from './tools-extra.js';
 import * as st from './store.js';
 import { uid } from './util.js';
 import { phone } from './api.js';
@@ -37,7 +38,7 @@ Rules:
 - When the user DOES ask for a PDF, Word doc, PowerPoint deck, or HTML website, ALWAYS call create_file with complete, detailed, publication-ready content (never placeholders or "TODO").
 - After receiving tool results, you may call more tools or write your final clear answer (with NO \`atlas_tool\` blocks).
 - Write math in plain readable Unicode (e.g., √144 × 25 = 300), never raw LaTeX $...$ syntax.
-- Never invent tool results or URLs you did not observe.`;
+- Never invent tool results or URLs you did not observe.` + EXTRA_PROMPT;
 
 // ---------- CSP-safe recursive-descent math evaluator ----------
 const MATH_FUNCS = {
@@ -372,6 +373,6 @@ export async function executeTool(name, args = {}, ctx = {}) {
       return { preview: `${tool} completed`, output: typeof res.data === 'string' ? res.data : JSON.stringify(res.data, null, 2) };
     }
     default:
-      throw new Error(`Unknown tool: ${name}`);
+      return runExtra(name, args);
   }
 }

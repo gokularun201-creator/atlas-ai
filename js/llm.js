@@ -1,3 +1,4 @@
+import { EXTRA_TOOLS } from './tools-extra.js';
 // Direct browser -> provider calls (no server hop, no sign-in needed). Custom URLs still use the server proxy.
 const BASES = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', outerspace: 'https://8080-agrjiuhtb34e5np55abljrd5le.instabox.tech/v1', apinex: 'https://api.apinex.bond/v1' };
 export const isDirect = (provider) => provider === 'gemini' || provider === 'anthropic' || provider in BASES;
@@ -40,6 +41,7 @@ const AGENT_OPENAI_TOOLS = [
   ['list_memories', 'List all saved memories.', {}, []],
   ['create_task', 'Save a reusable or scheduled task.', { title: { type: 'string' }, goal: { type: 'string' }, time: { type: 'string' }, days: { type: 'array', items: { type: 'number' } } }, ['title', 'goal']],
   ['phone_action', 'Run a tool on the paired Android phone.', { tool: { type: 'string' }, args: { type: 'object' } }, ['tool']],
+  ...EXTRA_TOOLS,
 ].map(([name, description, properties, required]) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
