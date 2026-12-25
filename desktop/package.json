@@ -26,10 +26,11 @@
       "icon": "icon.png"
     },
     "appx": {
-      "identityName": "Outerspace.AIAgent",
-      "publisher": "CN=3a54a224-05dd-42aa-85bd-3f3c1478fdca",
-      "publisherDisplayName": "Outerspace AI Agent",
-      "applicationId": "OuterspaceAIAgent"
+      "identityName": "GokulR.OuterspaceAIAgent",
+      "publisher": "CN=E49F3000-A4BB-4397-B034-8CACF35FA211",
+      "publisherDisplayName": "Gokul R",
+      "applicationId": "OuterspaceAIAgent",
+      "displayName": "Outerspace AI Agent"
     },
     "nsis": {
       "oneClick": false,
