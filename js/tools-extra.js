@@ -19,6 +19,16 @@ export const EXTRA_TOOLS = [
   ['encode_text', 'base64 or url encode/decode.', { text: S, mode: { type: 'string', enum: ['base64_encode', 'base64_decode', 'url_encode', 'url_decode'] } }, ['text', 'mode']],
   ['generate_password', 'Generate a strong random password.', { length: N }, []],
 ];
+EXTRA_TOOLS.push(
+  ['dns_lookup', 'DNS records of a domain.', { domain: S, type: S }, ['domain']],
+  ['subnet_calc', 'IPv4 subnet details from CIDR such as 192.168.1.10/24.', { cidr: S }, ['cidr']],
+  ['jwt_decode', 'Decode a JWT header and payload (does not verify the signature).', { token: S }, ['token']],
+  ['text_stats', 'Count words, characters and lines.', { text: S }, ['text']],
+  ['date_diff', 'Days between two dates (YYYY-MM-DD). Empty "to" means today.', { from: S, to: S }, ['from']],
+  ['format_json', 'Validate and pretty-print JSON.', { json: S }, ['json']],
+  ['generate_uuid', 'Generate a random UUID.', {}, []],
+  ['random_number', 'Random whole number between min and max.', { min: N, max: N }, []],
+);
 export const EXTRA_PROMPT = '\n\nMore tools (same call format):\n' + EXTRA_TOOLS.map(([n, d, p]) => `- ${n}: ${d} args: ${Object.keys(p).join(', ') || 'none'}`).join('\n');
 
 const RUN = {
@@ -70,6 +80,47 @@ const RUN = {
     return out;
   },
 };
+const ip = (n) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join('.');
+Object.assign(RUN, {
+  async dns_lookup({ domain, type }) {
+    const t = String(type || 'A').toUpperCase();
+    const j = await get(`https://dns.google/resolve?name=${encodeURIComponent(need(domain, 'domain'))}&type=${encodeURIComponent(t)}`);
+    if (!j.Answer) throw new Error(`No ${t} records found`);
+    return j.Answer.map((a) => `${a.name} ${a.TTL}s ${a.data}`).join('\n');
+  },
+  async subnet_calc({ cidr }) {
+    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/.exec(need(cidr, 'cidr'));
+    const o = m && m.slice(1, 5).map(Number), bits = m && Number(m[5]);
+    if (!m || o.some((x) => x > 255) || bits > 32) throw new Error('Use IPv4 CIDR, e.g. 192.168.1.10/24');
+    const addr = o.reduce((a, x) => a * 256 + x, 0), size = 2 ** (32 - bits);
+    const net = Math.floor(addr / size) * size, last = net + size - 1, edge = bits >= 31;
+    return `Network ${ip(net)}/${bits}, mask ${ip(2 ** 32 - size)}, broadcast ${ip(last)}, hosts ${ip(edge ? net : net + 1)} - ${ip(edge ? last : last - 1)} (${edge ? size : size - 2} usable)`;
+  },
+  async jwt_decode({ token }) {
+    const part = need(token, 'token').split('.');
+    if (part.length < 2) throw new Error('Not a JWT');
+    const dec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+    return `Signature NOT verified\nHeader: ${dec(part[0])}\nPayload: ${dec(part[1])}`;
+  },
+  async text_stats({ text }) {
+    const s = need(text, 'text');
+    return `${s.split(/\s+/).length} words, ${[...s].length} characters, ${s.split('\n').length} lines`;
+  },
+  async date_diff({ from, to }) {
+    const a = Date.parse(need(from, 'from')), b = to ? Date.parse(to) : Date.parse(new Date().toISOString().slice(0, 10));
+    if (Number.isNaN(a) || Number.isNaN(b)) throw new Error('Use dates as YYYY-MM-DD');
+    return `${Math.round((b - a) / 86400000)} days`;
+  },
+  async format_json({ json }) {
+    return JSON.stringify(typeof json === 'string' ? JSON.parse(need(json, 'json')) : json, null, 2);
+  },
+  async generate_uuid() { return crypto.randomUUID(); },
+  async random_number({ min, max }) {
+    const lo = Math.ceil(Number(min ?? 1)), hi = Math.floor(Number(max ?? 100));
+    if (!(hi >= lo)) throw new Error('max must be at least min');
+    return String(lo + (crypto.getRandomValues(new Uint32Array(1))[0] % (hi - lo + 1)));
+  },
+});
 export async function runExtra(name, args) {
   if (!Object.hasOwn(RUN, name)) throw new Error(`Unknown tool: ${name}`);
   return done(await RUN[name](args || {}));
