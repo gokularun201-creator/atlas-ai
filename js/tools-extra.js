@@ -169,7 +169,11 @@ Object.assign(RUN, {
 });
 export async function runExtra(name, args) {
   if (!Object.hasOwn(RUN, name)) throw new Error(`Unknown tool: ${name}`);
-  return done(await RUN[name](args || {}));
+  try { return done(await RUN[name](args || {})); }
+  catch (e) {
+    if (e.message !== 'Sandbox did not load') throw e;
+    return done(await RUN[name](args || {}));
+  }
 }
 
 function sandbox() {
