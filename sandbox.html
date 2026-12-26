@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>sandbox</title>
+<style>html,body,iframe{margin:0;border:0;width:100%;height:100%;background:#fff}</style><body><script>
+const workerSrc = `onmessage = async (e) => {
+  const out = [], show = (v) => { try { return typeof v === 'string' ? v : JSON.stringify(v) ?? String(v); } catch { return String(v); } };
+  for (const k of ['log', 'info', 'warn', 'error']) console[k] = (...a) => out.push(a.map(show).join(' '));
+  try { const F = (async () => {}).constructor; const r = await new F(e.data)(); if (r !== undefined) out.push(show(r)); postMessage({ ok: true, out: out.join('\\n') }); }
+  catch (x) { postMessage({ ok: false, out: out.concat(String(x)).join('\\n') }); }
+};`;
+addEventListener('message', (e) => {
+  if (e.source !== parent) return;
+  const { code, html } = e.data || {};
+  if (typeof html === 'string') {
+    const f = document.createElement('iframe'); f.sandbox = 'allow-scripts'; f.srcdoc = html; document.body.replaceChildren(f);
+  } else if (typeof code === 'string') {
+    const w = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+    const end = (m) => { clearTimeout(t); w.terminate(); parent.postMessage(m, '*'); };
+    const t = setTimeout(() => end({ ok: false, out: 'Stopped: ran longer than 5 seconds' }), 5000);
+    w.onmessage = (m) => end(m.data); w.onerror = (x) => end({ ok: false, out: x.message });
+    w.postMessage(code);
+  }
+});
+</script>

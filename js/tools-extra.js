@@ -37,7 +37,11 @@ EXTRA_TOOLS.push(
   ['book_search', 'Find books by title, author or subject.', { query: S }, ['query']],
   ['crypto_price', 'Current price of a cryptocurrency such as bitcoin.', { coin: S, currency: S }, ['coin']],
 );
-export const EXTRA_PROMPT = '\n\nMore tools (same call format):\n' + EXTRA_TOOLS.map(([n, d, p]) => `- ${n}: ${d} args: ${Object.keys(p).join(', ') || 'none'}`).join('\n');
+EXTRA_TOOLS.push(
+  ['run_code', 'Run JavaScript in an isolated sandbox (no network, 5 second limit). Use console.log or return a value.', { code: S }, ['code']],
+  ['show_preview', 'Show a complete self-contained HTML page (inline CSS and JS, SVG charts, no external files) in a preview panel.', { html: S, title: S }, ['html']],
+);
+export const EXTRA_PROMPT = '\n\nMore tools (same call format):\n' + EXTRA_TOOLS.map(([n, d, p]) => `- ${n}: ${d} args: ${Object.keys(p).join(', ') || 'none'}`).join('\n') + '\nUse run_code for calculations on data and to check code. Use show_preview to build pages or charts. Always call generate_uuid, random_number and format_json for those requests; never invent the result.';
 
 const RUN = {
   async current_time({ timezone }) {
@@ -167,3 +171,38 @@ export async function runExtra(name, args) {
   if (!Object.hasOwn(RUN, name)) throw new Error(`Unknown tool: ${name}`);
   return done(await RUN[name](args || {}));
 }
+
+function sandbox() {
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts'); f.src = '/sandbox.html';
+  return { f, ready: new Promise((ok, no) => { f.onload = ok; setTimeout(() => no(new Error('Sandbox did not load')), 8000); }) };
+}
+RUN.run_code = async ({ code }) => {
+  const src = need(code, 'code'), { f, ready } = sandbox();
+  f.style.display = 'none'; document.body.append(f);
+  let listen;
+  try {
+    await ready;
+    const res = await new Promise((ok, no) => {
+      listen = (e) => { if (e.source === f.contentWindow) ok(e.data); };
+      addEventListener('message', listen);
+      setTimeout(() => no(new Error('Sandbox timed out')), 8000);
+      f.contentWindow.postMessage({ code: src }, '*');
+    });
+    if (!res.ok) throw new Error(res.out.slice(0, 2000));
+    return res.out.slice(0, 4000) || '(no output)';
+  } finally { removeEventListener('message', listen); f.remove(); }
+};
+RUN.show_preview = async ({ html, title }) => {
+  const page = need(html, 'html'), { f, ready } = sandbox();
+  document.getElementById('preview-panel')?.remove();
+  const box = document.createElement('div'); box.id = 'preview-panel';
+  box.style.cssText = 'position:fixed;inset:5%;z-index:9999;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #888;border-radius:10px;overflow:hidden;box-shadow:0 10px 40px #0008';
+  const bar = document.createElement('div'); bar.style.cssText = 'display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #ccc';
+  const name = document.createElement('b'); name.textContent = title || 'Preview';
+  const close = document.createElement('button'); close.textContent = 'Close'; close.onclick = () => box.remove();
+  f.style.cssText = 'flex:1;border:0;width:100%';
+  bar.append(name, close); box.append(bar, f); document.body.append(box);
+  await ready; f.contentWindow.postMessage({ html: page }, '*');
+  return 'Preview panel opened';
+};
