@@ -29,6 +29,14 @@ EXTRA_TOOLS.push(
   ['generate_uuid', 'Generate a random UUID.', {}, []],
   ['random_number', 'Random whole number between min and max.', { min: N, max: N }, []],
 );
+EXTRA_TOOLS.push(
+  ['translate', 'Translate short text. Language codes such as en, ta, hi, fr.', { text: S, from: S, to: S }, ['text', 'to']],
+  ['tech_news', 'Recent technology news headlines about a topic.', { topic: S }, ['topic']],
+  ['github_search', 'Find popular GitHub repositories.', { query: S }, ['query']],
+  ['research_papers', 'Find academic papers on a topic.', { query: S }, ['query']],
+  ['book_search', 'Find books by title, author or subject.', { query: S }, ['query']],
+  ['crypto_price', 'Current price of a cryptocurrency such as bitcoin.', { coin: S, currency: S }, ['coin']],
+);
 export const EXTRA_PROMPT = '\n\nMore tools (same call format):\n' + EXTRA_TOOLS.map(([n, d, p]) => `- ${n}: ${d} args: ${Object.keys(p).join(', ') || 'none'}`).join('\n');
 
 const RUN = {
@@ -119,6 +127,40 @@ Object.assign(RUN, {
     const lo = Math.ceil(Number(min ?? 1)), hi = Math.floor(Number(max ?? 100));
     if (!(hi >= lo)) throw new Error('max must be at least min');
     return String(lo + (crypto.getRandomValues(new Uint32Array(1))[0] % (hi - lo + 1)));
+  },
+});
+const q = (v, name) => encodeURIComponent(need(v, name));
+Object.assign(RUN, {
+  async translate({ text, from, to }) {
+    const j = await get('https://api.mymemory.translated.net/get?q=' + q(text, 'text') + '&langpair=' + encodeURIComponent(from || 'en') + '|' + q(to, 'to'));
+    if (Number(j.responseStatus) !== 200) throw new Error(j.responseDetails || 'Translation failed');
+    return j.responseData.translatedText;
+  },
+  async tech_news({ topic }) {
+    const j = await get('https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=6&query=' + q(topic, 'topic'));
+    if (!j.hits.length) throw new Error('No news found');
+    return j.hits.map((h) => h.created_at.slice(0, 10) + ' ' + h.title + ' ' + (h.url || 'https://news.ycombinator.com/item?id=' + h.objectID)).join('\n');
+  },
+  async github_search({ query }) {
+    const j = await get('https://api.github.com/search/repositories?sort=stars&per_page=5&q=' + q(query, 'query'));
+    if (!j.items.length) throw new Error('No repositories found');
+    return j.items.map((r) => r.full_name + ' (' + r.stargazers_count + ' stars) ' + (r.description || '') + ' ' + r.html_url).join('\n');
+  },
+  async research_papers({ query }) {
+    const j = await get('https://api.openalex.org/works?per-page=5&search=' + q(query, 'query'));
+    if (!j.results.length) throw new Error('No papers found');
+    return j.results.map((w) => w.title + ' (' + w.publication_year + ', cited ' + w.cited_by_count + ') ' + (w.doi || w.id)).join('\n');
+  },
+  async book_search({ query }) {
+    const j = await get('https://openlibrary.org/search.json?limit=5&fields=title,author_name,first_publish_year&q=' + q(query, 'query'));
+    if (!j.docs.length) throw new Error('No books found');
+    return j.docs.map((b) => b.title + ' by ' + (b.author_name || ['unknown']).join(', ') + ' (' + (b.first_publish_year || '?') + ')').join('\n');
+  },
+  async crypto_price({ coin, currency }) {
+    const c = String(currency || 'usd').toLowerCase(), id = need(coin, 'coin').toLowerCase();
+    const j = await get('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=' + encodeURIComponent(c));
+    if (j[id]?.[c] === undefined) throw new Error('Unknown coin or currency');
+    return id + ': ' + j[id][c] + ' ' + c.toUpperCase();
   },
 });
 export async function runExtra(name, args) {

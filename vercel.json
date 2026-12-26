@@ -34,7 +34,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://openrouter.ai https://api.groq.com https://8080-agrjiuhtb34e5np55abljrd5le.instabox.tech https://api.apinex.bond https://vxyjtyqeldjbvozaqbvi.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://open.er-api.com https://en.wikipedia.org https://api.dictionaryapi.dev https://dns.google; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://openrouter.ai https://api.groq.com https://8080-agrjiuhtb34e5np55abljrd5le.instabox.tech https://api.apinex.bond https://vxyjtyqeldjbvozaqbvi.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://open.er-api.com https://en.wikipedia.org https://api.dictionaryapi.dev https://dns.google https://api.mymemory.translated.net https://hn.algolia.com https://api.github.com https://api.openalex.org https://openlibrary.org https://api.coingecko.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Robots-Tag",
