@@ -1,4 +1,4 @@
-const CACHE = 'outerspace-shell-v1';
+const CACHE = 'outerspace-shell-v2';
 const SHELL = ['/', '/index.html', '/css/app.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   // Network-first so app updates always arrive immediately, falling back to cache offline.
   e.respondWith(
-    fetch(req)
+    fetch(req.mode === 'navigate' ? new Request(req.url, { cache: 'reload' }) : req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
