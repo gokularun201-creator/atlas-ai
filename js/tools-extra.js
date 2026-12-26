@@ -64,7 +64,7 @@ const RUN = {
   },
   async generate_password({ length }) {
     const n = Math.min(64, Math.max(8, Math.floor(Number(length) || 16)));
-    const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_';
+    const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&-+=?';
     const limit = 256 - (256 % set.length); let out = '';
     while (out.length < n) { const [b] = crypto.getRandomValues(new Uint8Array(1)); if (b < limit) out += set[b % set.length]; }
     return out;
